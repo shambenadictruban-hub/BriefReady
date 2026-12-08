@@ -1,5 +1,5 @@
 
-const API_BASE_URL = "https://briefready-4loq.onrender.com";
+const API_BASE_URL = "https://briefready-1-1xpt.onrender.com";
 
 // Check whether the backend is running
 async function checkBackendHealth() {
