@@ -1,4 +1,3 @@
-
 // ==========================================
 // BRIEFREADY - MAIN APPLICATION
 // ==========================================
@@ -11,13 +10,22 @@ const statusMessage = document.getElementById("statusMessage");
 const resultsSection = document.getElementById("resultsSection");
 const originalRequest = document.getElementById("originalRequest");
 
-// Result containers
 const confirmedResults = document.getElementById("confirmedResults");
 const unclearResults = document.getElementById("unclearResults");
 const missingResults = document.getElementById("missingResults");
 const excludedResults = document.getElementById("excludedResults");
 const definitionResults = document.getElementById("definitionResults");
 const questionResults = document.getElementById("questionResults");
+
+const briefEditor = document.getElementById("briefEditor");
+const questionsEditor = document.getElementById("questionsEditor");
+const messagePreset = document.getElementById("messagePreset");
+const messageDraft = document.getElementById("messageDraft");
+
+const copyBriefBtn = document.getElementById("copyBriefBtn");
+const copyQuestionsBtn = document.getElementById("copyQuestionsBtn");
+const copyMessageBtn = document.getElementById("copyMessageBtn");
+const copyStatus = document.getElementById("copyStatus");
 
 
 // ==========================================
@@ -27,19 +35,16 @@ const questionResults = document.getElementById("questionResults");
 function maskSensitiveInfo(text) {
     let maskedText = text;
 
-    // Mask email addresses
     maskedText = maskedText.replace(
         /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
         "[EMAIL REDACTED]"
     );
 
-    // Mask Indian mobile numbers
     maskedText = maskedText.replace(
         /(?<!\d)(?:\+?91[\s-]?)?[6-9]\d(?:[\s-]?\d){8}(?!\d)/g,
         "[PHONE REDACTED]"
     );
 
-    // Mask UPI IDs
     maskedText = maskedText.replace(
         /\b[A-Z0-9._-]{2,}@[A-Z][A-Z0-9.-]{1,}\b/gi,
         "[UPI REDACTED]"
@@ -55,7 +60,7 @@ function maskSensitiveInfo(text) {
 
 requestInput.addEventListener("input", () => {
     characterCount.textContent =
-        `${requestInput.value.length} / 3000 characters`;
+        `${Array.from(requestInput.value).length} / 3000 characters`;
 });
 
 
@@ -77,7 +82,6 @@ function createElement(tag, className, text) {
     return element;
 }
 
-
 function showEmptyMessage(container, message) {
     container.replaceChildren(
         createElement("p", "empty-result", message)
@@ -86,11 +90,26 @@ function showEmptyMessage(container, message) {
 
 
 // ==========================================
-// ORIGINAL REQUEST WITH EVIDENCE
+// UNICODE OFFSET CONVERSION
+// Python counts Unicode code points.
+// JavaScript slice() uses UTF-16 offsets.
 // ==========================================
 
+function pythonOffsetToJsOffset(text, pythonOffset) {
+    const characters = Array.from(text);
 
-    originalRequest.replaceChildren();
+    const safeOffset = Math.max(
+        0,
+        Math.min(pythonOffset, characters.length)
+    );
+
+    return characters.slice(0, safeOffset).join("").length;
+}
+
+
+// ==========================================
+// ORIGINAL REQUEST WITH EVIDENCE
+// ==========================================
 
 function displayOriginalRequest(request, analysis) {
     originalRequest.replaceChildren();
@@ -115,11 +134,11 @@ function displayOriginalRequest(request, analysis) {
         Number.isInteger(item.span[1]) &&
         item.span[0] >= 0 &&
         item.span[1] > item.span[0] &&
-        item.span[1] <= request.length
+        item.span[1] <= Array.from(request).length
     )
     .map(item => ({
-        start: item.span[0],
-        end: item.span[1],
+        start: pythonOffsetToJsOffset(request, item.span[0]),
+        end: pythonOffsetToJsOffset(request, item.span[1]),
         type: item.evidenceType
     }))
     .sort((a, b) => a.start - b.start);
@@ -150,6 +169,7 @@ function displayOriginalRequest(request, analysis) {
     );
 }
 
+
 // ==========================================
 // CONFIRMED REQUIREMENTS
 // ==========================================
@@ -168,16 +188,10 @@ function displayConfirmed(items) {
     items.forEach(item => {
         const card = createElement("div", "result-item");
 
-        card.appendChild(
-            createElement("p", "", item.item)
-        );
+        card.appendChild(createElement("p", "", item.item));
 
         card.appendChild(
-            createElement(
-                "small",
-                "",
-                `Evidence: "${item.source_quote}"`
-            )
+            createElement("small", "", `Evidence: "${item.source_quote}"`)
         );
 
         confirmedResults.appendChild(card);
@@ -190,19 +204,16 @@ function displayConfirmed(items) {
 // ==========================================
 
 function displayConflictAlert(items) {
-    const oldAlert = resultsSection.querySelector(".conflict-alert");
+    const oldAlert =
+        resultsSection.querySelector(".conflict-alert");
 
-    if (oldAlert) {
-        oldAlert.remove();
-    }
+    if (oldAlert) oldAlert.remove();
 
     const conflicts = items.filter(
         item => item.status === "conflict"
     );
 
-    if (conflicts.length < 2) {
-        return;
-    }
+    if (conflicts.length < 2) return;
 
     const alert = createElement("div", "conflict-alert");
 
@@ -223,10 +234,12 @@ function displayConflictAlert(items) {
     const list = createElement("ul");
 
     conflicts.forEach(item => {
-        const statement = `${item.item}: "${item.source_quote}"`;
-
         list.appendChild(
-            createElement("li", "", statement)
+            createElement(
+                "li",
+                "",
+                `${item.item}: "${item.source_quote}"`
+            )
         );
     });
 
@@ -254,16 +267,9 @@ function displayUnclear(items) {
         return;
     }
 
-    // Show conflicting requirements first
     const sortedItems = [...items].sort((a, b) => {
-        if (a.status === "conflict" && b.status !== "conflict") {
-            return -1;
-        }
-
-        if (a.status !== "conflict" && b.status === "conflict") {
-            return 1;
-        }
-
+        if (a.status === "conflict" && b.status !== "conflict") return -1;
+        if (a.status !== "conflict" && b.status === "conflict") return 1;
         return 0;
     });
 
@@ -274,16 +280,10 @@ function displayUnclear(items) {
             card.classList.add("conflict-result-item");
         }
 
-        card.appendChild(
-            createElement("p", "", item.item)
-        );
+        card.appendChild(createElement("p", "", item.item));
 
         card.appendChild(
-            createElement(
-                "small",
-                "",
-                `Evidence: "${item.source_quote}"`
-            )
+            createElement("small", "", `Evidence: "${item.source_quote}"`)
         );
 
         card.appendChild(
@@ -325,13 +325,8 @@ function displayMissing(items) {
     items.forEach(item => {
         const card = createElement("div", "result-item");
 
-        card.appendChild(
-            createElement("p", "", item.field)
-        );
-
-        card.appendChild(
-            createElement("small", "", item.status)
-        );
+        card.appendChild(createElement("p", "", item.field));
+        card.appendChild(createElement("small", "", item.status));
 
         card.appendChild(
             createElement(
@@ -364,16 +359,10 @@ function displayExcluded(items) {
     items.forEach(item => {
         const card = createElement("div", "result-item");
 
-        card.appendChild(
-            createElement("p", "", item.item)
-        );
+        card.appendChild(createElement("p", "", item.item));
 
         card.appendChild(
-            createElement(
-                "small",
-                "",
-                `Source: "${item.source_quote}"`
-            )
+            createElement("small", "", `Source: "${item.source_quote}"`)
         );
 
         excludedResults.appendChild(card);
@@ -399,13 +388,8 @@ function displayDefinitionOfDone(items) {
     items.forEach(item => {
         const card = createElement("div", "result-item");
 
-        card.appendChild(
-            createElement("p", "", item.criterion)
-        );
-
-        card.appendChild(
-            createElement("small", "", item.status)
-        );
+        card.appendChild(createElement("p", "", item.criterion));
+        card.appendChild(createElement("small", "", item.status));
 
         definitionResults.appendChild(card);
     });
@@ -431,6 +415,8 @@ function displayQuestions(items) {
             questionResults,
             "No client questions generated."
         );
+        questionsEditor.value = "";
+        updateMessageDraft();
         return;
     }
 
@@ -454,9 +440,7 @@ function displayQuestions(items) {
         tierItems.forEach(item => {
             const card = createElement("div", "result-item");
 
-            card.appendChild(
-                createElement("p", "", item.question)
-            );
+            card.appendChild(createElement("p", "", item.question));
 
             card.appendChild(
                 createElement(
@@ -471,6 +455,168 @@ function displayQuestions(items) {
 
         questionResults.appendChild(group);
     }
+
+    questionsEditor.value = items.map(item =>
+        `Tier ${item.tier} - ${item.category}\n${item.question}`
+    ).join("\n\n");
+
+    updateMessageDraft();
+}
+
+
+// ==========================================
+// BUILD EDITABLE PROJECT BRIEF
+// ==========================================
+
+function buildProjectBrief(analysis) {
+    const sections = [];
+
+    sections.push("BRIEFREADY - PROJECT BRIEF");
+    sections.push("==========================");
+
+    sections.push("\n1. CONFIRMED REQUIREMENTS");
+
+    if (analysis.confirmed.length) {
+        analysis.confirmed.forEach((item, index) => {
+            sections.push(`${index + 1}. ${item.item}`);
+        });
+    } else {
+        sections.push("No confirmed requirements identified.");
+    }
+
+    sections.push("\n2. UNCLEAR REQUIREMENTS");
+
+    if (analysis.unclear.length) {
+        analysis.unclear.forEach((item, index) => {
+            sections.push(
+                `${index + 1}. ${item.item} | Risk: ${(item.risk || "med").toUpperCase()} | Status: ${item.status}`
+            );
+        });
+    } else {
+        sections.push("No unclear requirements identified.");
+    }
+
+    sections.push("\n3. MISSING INFORMATION");
+
+    if (analysis.missing.length) {
+        analysis.missing.forEach((item, index) => {
+            sections.push(
+                `${index + 1}. ${item.field} | Risk: ${(item.risk || "med").toUpperCase()}`
+            );
+        });
+    } else {
+        sections.push("No missing information identified.");
+    }
+
+    sections.push("\n4. EXCLUDED ITEMS");
+
+    if (analysis.excluded.length) {
+        analysis.excluded.forEach((item, index) => {
+            sections.push(`${index + 1}. ${item.item}`);
+        });
+    } else {
+        sections.push("No excluded items identified.");
+    }
+
+    sections.push("\n5. DEFINITION OF DONE");
+
+    if (analysis.definition_of_done.length) {
+        analysis.definition_of_done.forEach((item, index) => {
+            sections.push(
+                `${index + 1}. ${item.criterion} [${item.status}]`
+            );
+        });
+    } else {
+        sections.push("No completion criteria provided.");
+    }
+
+    sections.push(
+        "\nNote: Unclear requirements and missing information need client confirmation. Proposed completion criteria are not confirmed until approved."
+    );
+
+    return sections.join("\n");
+}
+
+
+// ==========================================
+// MESSAGE PRESETS
+// ==========================================
+
+function updateMessageDraft() {
+    const questions = questionsEditor.value.trim();
+
+    if (!questions) {
+        messageDraft.value = "";
+        return;
+    }
+
+    if (messagePreset.value === "email") {
+        messageDraft.value =
+`Subject: Clarification Required for Your Project
+
+Hello,
+
+Thank you for sharing your project requirements.
+
+To make sure we understand your expectations correctly and prepare an accurate project brief, could you please clarify the following points?
+
+${questions}
+
+Your responses will help us finalize the project scope and expectations.
+
+Thank you for your time.
+
+Best regards,
+BriefReady Team`;
+    } else {
+        messageDraft.value =
+`Hi! We've reviewed your project request and need a few clarifications before finalizing the project brief.
+
+${questions}
+
+Please review these points and share your answers. This will help us align the project scope and expectations.
+
+Thank you!`;
+    }
+}
+
+
+// ==========================================
+// COPY TO CLIPBOARD
+// ==========================================
+
+async function copyText(text, successMessage) {
+    if (!text.trim()) {
+        copyStatus.textContent = "There is no content to copy yet.";
+        return;
+    }
+
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+        } else {
+            const temporary = document.createElement("textarea");
+            temporary.value = text;
+            temporary.style.position = "fixed";
+            temporary.style.opacity = "0";
+
+            document.body.appendChild(temporary);
+            temporary.select();
+
+            const copied = document.execCommand("copy");
+            temporary.remove();
+
+            if (!copied) {
+                throw new Error("Copy command was not successful.");
+            }
+        }
+
+        copyStatus.textContent = successMessage;
+    } catch (error) {
+        console.error("Clipboard error:", error);
+        copyStatus.textContent =
+            "Copy failed. Please select and copy the text manually.";
+    }
 }
 
 
@@ -481,40 +627,41 @@ function displayQuestions(items) {
 function displayAnalysis(data) {
     const analysis = data.analysis;
 
-    const confirmed = Array.isArray(analysis.confirmed)
-        ? analysis.confirmed : [];
+    if (!analysis || typeof analysis !== "object") {
+        throw new Error("The backend returned an invalid analysis.");
+    }
 
-    const unclear = Array.isArray(analysis.unclear)
-        ? analysis.unclear : [];
-
-    const missing = Array.isArray(analysis.missing)
-        ? analysis.missing : [];
-
-    const excluded = Array.isArray(analysis.excluded)
-        ? analysis.excluded : [];
-
-    const definition = Array.isArray(analysis.definition_of_done)
-        ? analysis.definition_of_done : [];
-
-    const questions = Array.isArray(analysis.questions)
-        ? analysis.questions : [];
+    const normalizedAnalysis = {
+        confirmed: Array.isArray(analysis.confirmed)
+            ? analysis.confirmed : [],
+        unclear: Array.isArray(analysis.unclear)
+            ? analysis.unclear : [],
+        missing: Array.isArray(analysis.missing)
+            ? analysis.missing : [],
+        excluded: Array.isArray(analysis.excluded)
+            ? analysis.excluded : [],
+        definition_of_done: Array.isArray(analysis.definition_of_done)
+            ? analysis.definition_of_done : [],
+        questions: Array.isArray(analysis.questions)
+            ? analysis.questions : []
+    };
 
     const request = typeof data.original_request === "string"
-        ? data.original_request : requestInput.value;
+        ? data.original_request
+        : requestInput.value;
 
-    displayConflictAlert(unclear);
+    displayConflictAlert(normalizedAnalysis.unclear);
 
-    displayOriginalRequest(request, {
-        confirmed,
-        unclear
-    });
+    displayOriginalRequest(request, normalizedAnalysis);
 
-    displayConfirmed(confirmed);
-    displayUnclear(unclear);
-    displayMissing(missing);
-    displayExcluded(excluded);
-    displayDefinitionOfDone(definition);
-    displayQuestions(questions);
+    displayConfirmed(normalizedAnalysis.confirmed);
+    displayUnclear(normalizedAnalysis.unclear);
+    displayMissing(normalizedAnalysis.missing);
+    displayExcluded(normalizedAnalysis.excluded);
+    displayDefinitionOfDone(normalizedAnalysis.definition_of_done);
+    displayQuestions(normalizedAnalysis.questions);
+
+    briefEditor.value = buildProjectBrief(normalizedAnalysis);
 
     resultsSection.hidden = false;
 
@@ -548,16 +695,17 @@ async function handleAnalysis() {
     statusMessage.textContent =
         "Connecting to BriefReady AI. Please wait...";
 
+    copyStatus.textContent = "";
     resultsSection.hidden = true;
 
     try {
-        await checkBackendHealth();
+
 
         const maskedRequest = maskSensitiveInfo(projectRequest);
 
         const response = await analyzeProjectRequest(maskedRequest);
 
-        if (!response.analysis) {
+        if (!response || !response.analysis) {
             throw new Error(
                 "The backend returned an invalid analysis."
             );
@@ -569,7 +717,8 @@ async function handleAnalysis() {
             "Analysis completed successfully!";
 
     } catch (error) {
-        statusMessage.textContent = error.message;
+        statusMessage.textContent =
+            error.message || "Something went wrong. Please try again.";
 
         console.error("BriefReady error:", error);
 
@@ -583,7 +732,32 @@ async function handleAnalysis() {
 
 
 // ==========================================
-// EVENT LISTENER
+// EVENT LISTENERS
 // ==========================================
 
 analyzeButton.addEventListener("click", handleAnalysis);
+
+messagePreset.addEventListener("change", updateMessageDraft);
+
+questionsEditor.addEventListener("input", updateMessageDraft);
+
+copyBriefBtn.addEventListener("click", () => {
+    copyText(
+        briefEditor.value,
+        "Project brief copied successfully."
+    );
+});
+
+copyQuestionsBtn.addEventListener("click", () => {
+    copyText(
+        questionsEditor.value,
+        "Clarification questions copied successfully."
+    );
+});
+
+copyMessageBtn.addEventListener("click", () => {
+    copyText(
+        messageDraft.value,
+        "Client message copied successfully."
+    );
+});
