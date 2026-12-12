@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -83,6 +84,74 @@
             </div>
 
             <p id="statusMessage" class="status-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <!-- Multi-Document Requirement Analysis -->
+        <section class="input-section" id="documentAnalysisSection">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Multi-Document Analysis</h2>
+                    <p>Compare requirements across project documents.</p>
+                </div>
+                <span class="step-label">NEW FEATURE</span>
+            </div>
+
+            <div class="input-card">
+
+                <label for="documentUpload">
+                    Upload project documents
+                </label>
+
+                <p class="privacy-notice">
+                    Select 2 to 5 PDF or DOCX files.
+                    Maximum 5 MB per document.
+                    Document text is sent to the AI service for analysis.
+                    Avoid uploading confidential or sensitive information.
+                </p>
+
+                <input
+                    type="file"
+                    id="documentUpload"
+                    accept=".pdf,.docx"
+                    multiple
+                    aria-describedby="documentHelp"
+                >
+
+                <p id="documentHelp" class="privacy-notice">
+                    Supported formats: PDF and DOCX.
+                </p>
+
+                <div id="selectedDocuments" aria-live="polite"></div>
+
+                <div class="input-footer">
+                    <span id="documentCount">0 / 5 documents</span>
+
+                    <button
+                        id="analyzeDocumentsBtn"
+                        class="analyze-button"
+                        type="button"
+                    >
+                        <span>Compare Documents</span>
+                        <span aria-hidden="true">→</span>
+                    </button>
+                </div>
+
+                <p
+                    id="documentStatus"
+                    class="status-message"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+
+            </div>
+
+            <div
+                id="documentResults"
+                class="results-section"
+                hidden
+            ></div>
+
         </section>
 
         <section id="resultsSection" class="results-section" hidden>
@@ -193,6 +262,83 @@
                     <div id="questionResults" class="result-content"></div>
                 </article>
             </div>
+
+            <!-- Interactive Dependency and Impact Analysis -->
+            <section class="editor-card dependency-card" id="dependencySection">
+
+                <div class="editor-heading">
+                    <div>
+                        <h3>Dependency & Impact Analysis</h3>
+                        <p>Explore requirement relationships and simulate changes.</p>
+                    </div>
+                    <span class="editor-tag">INTERACTIVE</span>
+                </div>
+
+                <div class="dependency-toolbar">
+                    <button
+                        id="loadDependencyBtn"
+                        class="primary-button"
+                        type="button"
+                    >
+                        Generate Dependency Graph
+                    </button>
+                </div>
+
+                <p
+                    id="dependencyStatus"
+                    class="status-message"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+
+                <div id="dependencyGraph" class="dependency-graph">
+                    <p>Generate the dependency graph to explore requirement relationships.</p>
+                </div>
+
+                <div id="impactPanel" class="impact-panel" hidden>
+
+                    <h3>Simulate Requirement Change</h3>
+
+                    <label for="dependencyRequirement">
+                        Select a requirement
+                    </label>
+
+                    <select id="dependencyRequirement" class="preset-select">
+                        <option value="">Select a requirement</option>
+                    </select>
+
+                    <label for="dependencyNewStatus">
+                        New simulated status
+                    </label>
+
+                    <select id="dependencyNewStatus" class="preset-select">
+                        <option value="confirmed">Confirmed</option>
+                        <option value="unclear">Unclear</option>
+                        <option value="missing">Missing</option>
+                    </select>
+
+                    <button
+                        id="simulateImpactBtn"
+                        class="primary-button"
+                        type="button"
+                    >
+                        Simulate Impact
+                    </button>
+
+                    <div id="impactResults" class="result-content"></div>
+
+                </div>
+
+                <div id="riskSummary" class="risk-summary" hidden>
+                    <h3>Simulated Risk Summary</h3>
+                    <div id="riskSummaryContent"></div>
+                    <p class="privacy-notice">
+                        This is a simulation. Your original verified analysis
+                        is not changed.
+                    </p>
+                </div>
+
+            </section>
 
             <!-- Editable clarification questions and communication presets -->
             <section class="editor-card communication-card" aria-labelledby="communicationHeading">

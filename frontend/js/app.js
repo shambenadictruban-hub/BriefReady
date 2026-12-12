@@ -1,3 +1,4 @@
+
 // ==========================================
 // BRIEFREADY - MAIN APPLICATION
 // ==========================================
@@ -26,6 +27,29 @@ const copyBriefBtn = document.getElementById("copyBriefBtn");
 const copyQuestionsBtn = document.getElementById("copyQuestionsBtn");
 const copyMessageBtn = document.getElementById("copyMessageBtn");
 const copyStatus = document.getElementById("copyStatus");
+
+// Multi-document analysis controls
+const documentUpload = document.getElementById("documentUpload");
+const selectedDocuments = document.getElementById("selectedDocuments");
+const documentCount = document.getElementById("documentCount");
+const analyzeDocumentsBtn = document.getElementById("analyzeDocumentsBtn");
+const documentStatus = document.getElementById("documentStatus");
+const documentResults = document.getElementById("documentResults");
+
+// Dependency and impact controls
+const loadDependencyBtn = document.getElementById("loadDependencyBtn");
+const dependencyStatus = document.getElementById("dependencyStatus");
+const dependencyGraph = document.getElementById("dependencyGraph");
+const impactPanel = document.getElementById("impactPanel");
+const dependencyRequirement = document.getElementById("dependencyRequirement");
+const dependencyNewStatus = document.getElementById("dependencyNewStatus");
+const simulateImpactBtn = document.getElementById("simulateImpactBtn");
+const impactResults = document.getElementById("impactResults");
+const riskSummary = document.getElementById("riskSummary");
+const riskSummaryContent = document.getElementById("riskSummaryContent");
+
+// Store the latest project analysis for dependency analysis.
+let currentAnalysis = null;
 
 
 // ==========================================
@@ -91,8 +115,6 @@ function showEmptyMessage(container, message) {
 
 // ==========================================
 // UNICODE OFFSET CONVERSION
-// Python counts Unicode code points.
-// JavaScript slice() uses UTF-16 offsets.
 // ==========================================
 
 function pythonOffsetToJsOffset(text, pythonOffset) {
@@ -621,6 +643,451 @@ async function copyText(text, successMessage) {
 
 
 // ==========================================
+// RESET DEPENDENCY ANALYSIS
+// ==========================================
+
+function resetDependencyAnalysis() {
+    dependencyGraph.replaceChildren();
+
+    showEmptyMessage(
+        dependencyGraph,
+        "Generate a dependency graph after analyzing a project."
+    );
+
+    dependencyStatus.textContent =
+        "Analyze a project first, then generate its dependency graph.";
+
+    impactPanel.hidden = true;
+    riskSummary.hidden = true;
+
+    impactResults.replaceChildren();
+    riskSummaryContent.replaceChildren();
+
+    dependencyRequirement.replaceChildren();
+
+    dependencyRequirement.appendChild(
+        createElement(
+            "option",
+            "",
+            "Select a requirement"
+        )
+    );
+
+    dependencyRequirement.firstElementChild.value = "";
+}
+
+
+// ==========================================
+// DISPLAY DEPENDENCY GRAPH
+// ==========================================
+
+function displayDependencyGraph(graph) {
+    dependencyGraph.replaceChildren();
+
+    const nodes = Array.isArray(graph.nodes)
+        ? graph.nodes
+        : [];
+
+    const edges = Array.isArray(graph.edges)
+        ? graph.edges
+        : [];
+
+    if (!nodes.length) {
+        showEmptyMessage(
+            dependencyGraph,
+            "No requirements were available to build a dependency graph."
+        );
+
+        impactPanel.hidden = true;
+        return;
+    }
+
+    const nodeHeading = createElement(
+        "h3",
+        "",
+        `Requirements (${nodes.length})`
+    );
+
+    dependencyGraph.appendChild(nodeHeading);
+
+    const nodeContainer = createElement(
+        "div",
+        "dependency-nodes"
+    );
+
+    nodes.forEach(node => {
+        const card = createElement(
+            "article",
+            "dependency-node"
+        );
+
+        card.appendChild(
+            createElement("p", "", node.label)
+        );
+
+        card.appendChild(
+            createElement(
+                "small",
+                "",
+                `Category: ${node.category || "Not specified"}`
+            )
+        );
+
+        card.appendChild(
+            createElement(
+                "small",
+                "",
+                `Status: ${node.status || "Not specified"}`
+            )
+        );
+
+        card.appendChild(
+            createElement(
+                "small",
+                "",
+                `Risk: ${(node.risk || "med").toUpperCase()}`
+            )
+        );
+
+        nodeContainer.appendChild(card);
+    });
+
+    dependencyGraph.appendChild(nodeContainer);
+
+    const edgeHeading = createElement(
+        "h3",
+        "",
+        `Dependencies (${edges.length})`
+    );
+
+    dependencyGraph.appendChild(edgeHeading);
+
+    if (!edges.length) {
+        dependencyGraph.appendChild(
+            createElement(
+                "p",
+                "empty-result",
+                "No dependency relationships were identified by the current matching rules."
+            )
+        );
+    } else {
+        const edgeContainer = createElement(
+            "div",
+            "dependency-edges"
+        );
+
+        const nodeLookup = new Map(
+            nodes.map(node => [node.id, node.label])
+        );
+
+        edges.forEach(edge => {
+            const edgeCard = createElement(
+                "article",
+                "dependency-edge"
+            );
+
+            const sourceLabel =
+                nodeLookup.get(edge.source) || "Unknown requirement";
+
+            const targetLabel =
+                nodeLookup.get(edge.target) || "Unknown requirement";
+
+            edgeCard.appendChild(
+                createElement(
+                    "p",
+                    "",
+                    `${sourceLabel} → ${targetLabel}`
+                )
+            );
+
+            edgeCard.appendChild(
+                createElement(
+                    "small",
+                    "",
+                    edge.reason || "Related requirements."
+                )
+            );
+
+            edgeContainer.appendChild(edgeCard);
+        });
+
+        dependencyGraph.appendChild(edgeContainer);
+    }
+
+    // Populate requirement selector.
+    dependencyRequirement.replaceChildren();
+
+    const placeholder = createElement(
+        "option",
+        "",
+        "Select a requirement"
+    );
+
+    placeholder.value = "";
+    dependencyRequirement.appendChild(placeholder);
+
+    nodes.forEach(node => {
+        const option = createElement(
+            "option",
+            "",
+            node.label
+        );
+
+        option.value = node.id;
+        dependencyRequirement.appendChild(option);
+    });
+
+    impactPanel.hidden = false;
+}
+
+
+// ==========================================
+// GENERATE DEPENDENCY GRAPH
+// ==========================================
+
+async function handleDependencyGraph() {
+    if (!currentAnalysis) {
+        dependencyStatus.textContent =
+            "Please analyze a project request first.";
+        return;
+    }
+
+    loadDependencyBtn.disabled = true;
+    loadDependencyBtn.textContent = "Generating Graph...";
+
+    dependencyStatus.textContent =
+        "Finding relationships between project requirements...";
+
+    impactPanel.hidden = true;
+    riskSummary.hidden = true;
+
+    try {
+        const response = await getDependencyGraph(currentAnalysis);
+
+        if (!response.graph) {
+            throw new Error(
+                "The backend did not return a dependency graph."
+            );
+        }
+
+        displayDependencyGraph(response.graph);
+
+        dependencyStatus.textContent =
+            `Graph generated: ${response.graph.requirement_count} requirements and ${response.graph.dependency_count} dependencies.`;
+
+    } catch (error) {
+        console.error("Dependency graph error:", error);
+
+        dependencyStatus.textContent =
+            error.message || "Unable to generate dependency graph.";
+
+    } finally {
+        loadDependencyBtn.disabled = false;
+        loadDependencyBtn.textContent = "Generate Dependency Graph";
+    }
+}
+
+
+// ==========================================
+// DISPLAY IMPACT RESULTS
+// ==========================================
+
+function displayImpactResults(data) {
+    impactResults.replaceChildren();
+
+    const changed = data.changed_requirement || {};
+
+    const changedCard = createElement(
+        "article",
+        "result-item"
+    );
+
+    changedCard.appendChild(
+        createElement(
+            "h3",
+            "",
+            "Requirement Status Changed (Simulation)"
+        )
+    );
+
+    changedCard.appendChild(
+        createElement(
+            "p",
+            "",
+            changed.label || "Selected requirement"
+        )
+    );
+
+    changedCard.appendChild(
+        createElement(
+            "small",
+            "",
+            `Previous status: ${changed.old_status || "Unknown"}`
+        )
+    );
+
+    changedCard.appendChild(
+        createElement(
+            "small",
+            "",
+            `Simulated status: ${changed.new_status || "Unknown"}`
+        )
+    );
+
+    impactResults.appendChild(changedCard);
+
+    const affected = Array.isArray(data.affected_requirements)
+        ? data.affected_requirements
+        : [];
+
+    impactResults.appendChild(
+        createElement(
+            "h3",
+            "",
+            `Affected Requirements (${affected.length})`
+        )
+    );
+
+    if (!affected.length) {
+        impactResults.appendChild(
+            createElement(
+                "p",
+                "empty-result",
+                "No directly connected requirements were found by the current dependency rules."
+            )
+        );
+    } else {
+        affected.forEach(item => {
+            const card = createElement(
+                "article",
+                "result-item"
+            );
+
+            card.appendChild(
+                createElement("p", "", item.label)
+            );
+
+            card.appendChild(
+                createElement(
+                    "small",
+                    "",
+                    item.reason || "Connected dependency."
+                )
+            );
+
+            impactResults.appendChild(card);
+        });
+    }
+}
+
+
+// ==========================================
+// DISPLAY SIMULATED RISK SUMMARY
+// ==========================================
+
+function displayRiskSummary(summary) {
+    riskSummaryContent.replaceChildren();
+
+    const riskLevels = [
+        ["High", summary.high || 0],
+        ["Medium", summary.med || 0],
+        ["Low", summary.low || 0]
+    ];
+
+    riskLevels.forEach(([level, count]) => {
+        const item = createElement(
+            "div",
+            "result-item"
+        );
+
+        item.appendChild(
+            createElement(
+                "p",
+                "",
+                `${level} risk missing requirements: ${count}`
+            )
+        );
+
+        riskSummaryContent.appendChild(item);
+    });
+
+    riskSummary.hidden = false;
+}
+
+
+// ==========================================
+// SIMULATE REQUIREMENT IMPACT
+// ==========================================
+
+async function handleImpactSimulation() {
+    if (!currentAnalysis) {
+        dependencyStatus.textContent =
+            "Please analyze a project request first.";
+        return;
+    }
+
+    const requirementId = dependencyRequirement.value;
+    const newStatus = dependencyNewStatus.value;
+
+    if (!requirementId) {
+        impactResults.replaceChildren();
+
+        showEmptyMessage(
+            impactResults,
+            "Please select a requirement before simulating its impact."
+        );
+
+        return;
+    }
+
+    simulateImpactBtn.disabled = true;
+    simulateImpactBtn.textContent = "Simulating...";
+
+    impactResults.replaceChildren();
+    riskSummary.hidden = true;
+
+    try {
+        const response = await simulateDependencyImpact(
+            currentAnalysis,
+            requirementId,
+            newStatus
+        );
+
+        displayImpactResults(response);
+
+        if (response.risk_summary) {
+            displayRiskSummary(response.risk_summary);
+        }
+
+        // Display the graph with the simulated status.
+        if (response.graph) {
+            displayDependencyGraph(response.graph);
+
+            // Keep the selected requirement available.
+            dependencyRequirement.value = requirementId;
+        }
+
+        dependencyStatus.textContent =
+            "Impact simulation completed. Your original analysis has not been changed.";
+
+    } catch (error) {
+        console.error("Impact simulation error:", error);
+
+        impactResults.replaceChildren();
+
+        showEmptyMessage(
+            impactResults,
+            error.message || "Unable to simulate requirement impact."
+        );
+
+    } finally {
+        simulateImpactBtn.disabled = false;
+        simulateImpactBtn.textContent = "Simulate Impact";
+    }
+}
+
+
+// ==========================================
 // DISPLAY ALL ANALYSIS RESULTS
 // ==========================================
 
@@ -645,6 +1112,11 @@ function displayAnalysis(data) {
         questions: Array.isArray(analysis.questions)
             ? analysis.questions : []
     };
+
+    // Save the latest analysis for Feature 2.
+    currentAnalysis = normalizedAnalysis;
+
+    resetDependencyAnalysis();
 
     const request = typeof data.original_request === "string"
         ? data.original_request
@@ -699,8 +1171,6 @@ async function handleAnalysis() {
     resultsSection.hidden = true;
 
     try {
-
-
         const maskedRequest = maskSensitiveInfo(projectRequest);
 
         const response = await analyzeProjectRequest(maskedRequest);
@@ -727,6 +1197,282 @@ async function handleAnalysis() {
 
         analyzeButton.querySelector("span").textContent =
             "Analyze Request";
+    }
+}
+
+
+// ==========================================
+// MULTI-DOCUMENT ANALYSIS DISPLAY
+// ==========================================
+
+function displayMultiDocumentResults(data) {
+    documentResults.replaceChildren();
+
+    const heading = createElement(
+        "h2",
+        "",
+        `Analysis of ${data.document_count} Documents`
+    );
+
+    documentResults.appendChild(heading);
+
+    (data.documents || []).forEach(documentResult => {
+        const card = createElement("article", "result-card");
+
+        card.appendChild(
+            createElement("h3", "", documentResult.filename)
+        );
+
+        const analysis = documentResult.analysis || {};
+
+        const groups = [
+            {
+                title: "Confirmed Requirements",
+                items: analysis.confirmed || [],
+                field: "item"
+            },
+            {
+                title: "Unclear Requirements",
+                items: analysis.unclear || [],
+                field: "item"
+            },
+            {
+                title: "Missing Information",
+                items: analysis.missing || [],
+                field: "field"
+            },
+            {
+                title: "Excluded Items",
+                items: analysis.excluded || [],
+                field: "item"
+            }
+        ];
+
+        groups.forEach(group => {
+            const section = createElement("div", "result-item");
+
+            section.appendChild(
+                createElement("h4", "", group.title)
+            );
+
+            if (!group.items.length) {
+                section.appendChild(
+                    createElement("p", "", "None identified.")
+                );
+            }
+
+            group.items.forEach(item => {
+                section.appendChild(
+                    createElement(
+                        "p",
+                        "",
+                        item[group.field] || "Not available"
+                    )
+                );
+
+                if (item.source_quote) {
+                    section.appendChild(
+                        createElement(
+                            "small",
+                            "",
+                            `Evidence: "${item.source_quote}"`
+                        )
+                    );
+                }
+            });
+
+            card.appendChild(section);
+        });
+
+        documentResults.appendChild(card);
+    });
+
+    // Display potential cross-document conflicts.
+    const conflicts = data.cross_document_conflicts || [];
+
+    const conflictCard = createElement(
+        "article",
+        "result-card"
+    );
+
+    conflictCard.appendChild(
+        createElement("h3", "", "Cross-Document Conflicts")
+    );
+
+    if (!conflicts.length) {
+        conflictCard.appendChild(
+            createElement(
+                "p",
+                "",
+                "No potential conflicts were detected by the current comparison rules."
+            )
+        );
+    } else {
+        conflicts.forEach(conflict => {
+            const item = createElement("div", "result-item");
+
+            item.appendChild(
+                createElement("p", "", conflict.message)
+            );
+
+            item.appendChild(
+                createElement(
+                    "small",
+                    "",
+                    `Document 1: ${conflict.document_1}`
+                )
+            );
+
+            item.appendChild(
+                createElement(
+                    "p",
+                    "",
+                    `Evidence: "${conflict.evidence_1}"`
+                )
+            );
+
+            item.appendChild(
+                createElement(
+                    "small",
+                    "",
+                    `Document 2: ${conflict.document_2}`
+                )
+            );
+
+            item.appendChild(
+                createElement(
+                    "p",
+                    "",
+                    `Evidence: "${conflict.evidence_2}"`
+                )
+            );
+
+            item.appendChild(
+                createElement(
+                    "small",
+                    "",
+                    `Severity: ${conflict.severity} | Status: ${conflict.status}`
+                )
+            );
+
+            conflictCard.appendChild(item);
+        });
+    }
+
+    documentResults.appendChild(conflictCard);
+
+    documentResults.hidden = false;
+
+    documentResults.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+}
+
+
+// ==========================================
+// HANDLE DOCUMENT SELECTION
+// ==========================================
+
+let selectedDocumentFiles = [];
+
+documentUpload.addEventListener("change", () => {
+    const newlySelectedFiles = Array.from(documentUpload.files);
+
+    documentUpload.value = "";
+
+    newlySelectedFiles.forEach(file => {
+        const alreadyExists = selectedDocumentFiles.some(
+            existing =>
+                existing.name === file.name &&
+                existing.size === file.size &&
+                existing.lastModified === file.lastModified
+        );
+
+        if (alreadyExists) {
+            documentStatus.textContent =
+                `${file.name} is already selected.`;
+            return;
+        }
+
+        if (selectedDocumentFiles.length >= 5) {
+            documentStatus.textContent =
+                "Maximum 5 documents allowed.";
+            return;
+        }
+
+        selectedDocumentFiles.push(file);
+    });
+
+    selectedDocuments.replaceChildren();
+
+    selectedDocumentFiles.forEach((file, index) => {
+        selectedDocuments.appendChild(
+            createElement(
+                "p",
+                "",
+                `${index + 1}. ${file.name} (${(file.size / 1024).toFixed(1)} KB)`
+            )
+        );
+    });
+
+    documentCount.textContent =
+        `${selectedDocumentFiles.length} / 5 documents`;
+
+    if (selectedDocumentFiles.length >= 2) {
+        documentStatus.textContent =
+            "Documents ready for comparison.";
+    } else {
+        documentStatus.textContent =
+            "Select at least one more document.";
+    }
+
+    documentResults.hidden = true;
+});
+
+
+// ==========================================
+// HANDLE MULTI-DOCUMENT ANALYSIS
+// ==========================================
+
+async function handleDocumentAnalysis() {
+    const files = selectedDocumentFiles;
+
+    if (files.length < 2 || files.length > 5) {
+        documentStatus.textContent =
+            "Please select between 2 and 5 documents.";
+        return;
+    }
+
+    analyzeDocumentsBtn.disabled = true;
+
+    analyzeDocumentsBtn.querySelector("span").textContent =
+        "Analyzing Documents...";
+
+    documentStatus.textContent =
+        "Extracting and comparing document requirements. This may take a few minutes.";
+
+    documentResults.hidden = true;
+
+    try {
+        const response = await analyzeMultipleDocuments(files);
+
+        displayMultiDocumentResults(response);
+
+        documentStatus.textContent =
+            "Document analysis completed successfully.";
+
+    } catch (error) {
+        console.error("Multi-document analysis error:", error);
+
+        documentStatus.textContent =
+            error.message || "Document analysis failed. Please try again.";
+
+    } finally {
+        analyzeDocumentsBtn.disabled = false;
+
+        analyzeDocumentsBtn.querySelector("span").textContent =
+            "Compare Documents";
     }
 }
 
@@ -761,3 +1507,19 @@ copyMessageBtn.addEventListener("click", () => {
         "Client message copied successfully."
     );
 });
+
+analyzeDocumentsBtn.addEventListener(
+    "click",
+    handleDocumentAnalysis
+);
+
+// Feature 2 event listeners.
+loadDependencyBtn.addEventListener(
+    "click",
+    handleDependencyGraph
+);
+
+simulateImpactBtn.addEventListener(
+    "click",
+    handleImpactSimulation
+);
