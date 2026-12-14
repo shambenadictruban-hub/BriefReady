@@ -1,5 +1,6 @@
 
 import re
+import hashlib
 
 from gemini_service import extract_requirements
 from verifier import verify_extraction
@@ -43,11 +44,18 @@ def analyze_multiple_documents(uploaded_documents):
 
     document_results = []
     all_requirements = []
+    document_fingerprints = {}
+    canonical_document_names = {}
 
     for uploaded in uploaded_documents:
 
         filename = uploaded["filename"]
         file_bytes = uploaded["file_bytes"]
+        document_fingerprints[filename] = hashlib.sha256(file_bytes).hexdigest()
+        canonical_filename = canonical_document_names.setdefault(
+            document_fingerprints[filename],
+            filename
+        )
 
         text = extract_document_text(
             filename,
@@ -70,7 +78,7 @@ def analyze_multiple_documents(uploaded_documents):
 
         for item in verified.confirmed:
             all_requirements.append({
-                "document": filename,
+                "document": canonical_filename,
                 "item": item.item,
                 "source_quote": item.source_quote,
                 "status": "confirmed"
@@ -78,7 +86,7 @@ def analyze_multiple_documents(uploaded_documents):
 
         for item in verified.unclear:
             all_requirements.append({
-                "document": filename,
+                "document": canonical_filename,
                 "item": item.item,
                 "source_quote": item.source_quote,
                 "status": "unclear"
@@ -100,6 +108,14 @@ def analyze_multiple_documents(uploaded_documents):
             if first["document"] == second["document"]:
                 continue
 
+            # Identical uploads are analyzed individually but should not
+            # generate repeated cross-document conflict alerts.
+            if (
+                document_fingerprints.get(first["document"])
+                == document_fingerprints.get(second["document"])
+            ):
+                continue
+
             second_options = find_database_options(
                 second["source_quote"]
             )
@@ -108,7 +124,21 @@ def analyze_multiple_documents(uploaded_documents):
                 second_options
                 and first_options.isdisjoint(second_options)
             ):
+                conflict_key = tuple(sorted((
+                    (
+                        first["document"],
+                        re.sub(r"\\s+", " ", first["source_quote"].strip().lower())
+                    ),
+                    (
+                        second["document"],
+                        re.sub(r"\\s+", " ", second["source_quote"].strip().lower())
+                    )
+                )))
+                if any(item.get("_dedupe_key") == conflict_key for item in conflicts):
+                    continue
+
                 conflicts.append({
+                    "_dedupe_key": conflict_key,
                     "type": "database_selection",
                     "severity": "high",
                     "status": "potential_conflict",
@@ -122,6 +152,9 @@ def analyze_multiple_documents(uploaded_documents):
                         "Please review whether they conflict."
                     )
                 })
+
+    for conflict in conflicts:
+        conflict.pop("_dedupe_key", None)
 
     return {
         "success": True,

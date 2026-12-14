@@ -189,6 +189,32 @@ function displayOriginalRequest(request, analysis) {
 // ANALYSIS RESULT DISPLAY FUNCTIONS
 // ==========================================
 
+function makeEvidenceHighlightable(card, evidenceElement) {
+    if (!evidenceElement) return;
+
+    card.classList.add("evidence-clickable");
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", "Highlight the source evidence for this requirement");
+
+    const highlightEvidence = () => {
+        document.querySelectorAll(".evidence-text.is-highlighted").forEach(element => {
+            element.classList.remove("is-highlighted");
+        });
+
+        evidenceElement.classList.add("is-highlighted");
+        evidenceElement.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+
+    card.addEventListener("click", highlightEvidence);
+    card.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            highlightEvidence();
+        }
+    });
+}
+
 function displayConfirmed(items) {
     confirmedResults.replaceChildren();
 
@@ -200,7 +226,9 @@ function displayConfirmed(items) {
     items.forEach(item => {
         const card = createElement("div", "result-item");
         card.appendChild(createElement("p", "", item.item));
-        card.appendChild(createElement("small", "", `Evidence: "${item.source_quote}"`));
+        const evidence = createElement("small", "evidence-text", `Evidence: "${item.source_quote}"`);
+        card.appendChild(evidence);
+        makeEvidenceHighlightable(card, evidence);
         confirmedResults.appendChild(card);
     });
 }
@@ -258,7 +286,9 @@ function displayUnclear(items) {
         }
 
         card.appendChild(createElement("p", "", item.item));
-        card.appendChild(createElement("small", "", `Evidence: "${item.source_quote}"`));
+        const evidence = createElement("small", "evidence-text", `Evidence: "${item.source_quote}"`);
+        card.appendChild(evidence);
+        makeEvidenceHighlightable(card, evidence);
         card.appendChild(createElement("small", "", `Risk: ${(item.risk || "med").toUpperCase()}`));
         card.appendChild(createElement(
             "small",
@@ -298,7 +328,9 @@ function displayExcluded(items) {
     items.forEach(item => {
         const card = createElement("div", "result-item");
         card.appendChild(createElement("p", "", item.item));
-        card.appendChild(createElement("small", "", `Source: "${item.source_quote}"`));
+        const evidence = createElement("small", "evidence-text", `Source: "${item.source_quote}"`);
+        card.appendChild(evidence);
+        makeEvidenceHighlightable(card, evidence);
         excludedResults.appendChild(card);
     });
 }
@@ -485,9 +517,22 @@ function buildProjectBrief(analysis) {
 // COPY TO CLIPBOARD
 // ==========================================
 
+let copyToastTimer;
+
+function showCopyToast(message, isError = false) {
+    copyStatus.textContent = message;
+    copyStatus.classList.toggle("copy-status-error", isError);
+    copyStatus.classList.add("is-visible");
+
+    window.clearTimeout(copyToastTimer);
+    copyToastTimer = window.setTimeout(() => {
+        copyStatus.classList.remove("is-visible");
+    }, 2600);
+}
+
 async function copyText(text, successMessage) {
     if (!text.trim()) {
-        copyStatus.textContent = "There is no content to copy yet.";
+        showCopyToast("There is no content to copy yet.", true);
         return;
     }
 
@@ -509,11 +554,11 @@ async function copyText(text, successMessage) {
             if (!copied) throw new Error("Copy command was not successful.");
         }
 
-        copyStatus.textContent = successMessage;
+        showCopyToast(successMessage);
 
     } catch (error) {
         console.error("Clipboard error:", error);
-        copyStatus.textContent = "Copy failed. Please select and copy the text manually.";
+        showCopyToast("Copy failed. Please select and copy the text manually.", true);
     }
 }
 
@@ -856,6 +901,7 @@ async function handleAnalysis() {
     statusMessage.textContent = "Connecting to BriefReady AI. Please wait...";
 
     copyStatus.textContent = "";
+    copyStatus.classList.remove("is-visible", "copy-status-error");
     resultsSection.hidden = true;
 
     try {
@@ -1348,8 +1394,10 @@ function renderReviewRequirements(requirements, allComments = []) {
         const uniqueComments = Array.from(
             new Map(
                 itemComments.map(comment => [
-                    comment.comment_id || comment.id ||
-                    `${comment.comment}-${comment.created_at}`,
+                    String(comment.comment || comment.text || "")
+                        .trim()
+                        .replace(/\\s+/g, " ")
+                        .toLowerCase(),
                     comment
                 ])
             ).values()
@@ -1629,7 +1677,11 @@ async function handleCompareReviewVersions() {
             ? response.changes
             : [];
 
-        if (!changes.length) {
+        const decisionChanges = Array.isArray(response.decision_changes)
+            ? response.decision_changes
+            : [];
+
+        if (!changes.length && !decisionChanges.length) {
             showEmptyMessage(
                 reviewVersionComparison,
                 "No differences were found between these versions."
@@ -1641,7 +1693,7 @@ async function handleCompareReviewVersions() {
                 card.appendChild(createElement(
                     "h4",
                     "",
-                    `Change type: ${change.type || "modified"}`
+                    `Brief change: ${change.type || "modified"}`
                 ));
 
                 (change.old || []).forEach(line => {
@@ -1652,6 +1704,14 @@ async function handleCompareReviewVersions() {
                     card.appendChild(createElement("p", "", `Updated: ${line}`));
                 });
 
+                reviewVersionComparison.appendChild(card);
+            });
+
+            decisionChanges.forEach(change => {
+                const card = createElement("article", "result-item");
+                card.appendChild(createElement("h4", "", `Decision changed: ${change.requirement_id}`));
+                card.appendChild(createElement("p", "", `Previous: ${(change.old || "").toUpperCase()}`));
+                card.appendChild(createElement("p", "", `Updated: ${(change.new || "").toUpperCase()}`));
                 reviewVersionComparison.appendChild(card);
             });
         }

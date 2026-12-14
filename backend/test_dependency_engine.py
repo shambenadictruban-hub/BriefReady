@@ -86,3 +86,37 @@ if __name__ == "__main__":
     test_risk_summary(graph)
 
     print("\nALL DEPENDENCY ENGINE TESTS PASSED.")
+
+
+
+def test_food_delivery_dependencies():
+    food_delivery_analysis = {
+        "confirmed": [
+            {"item": "Students can browse food items", "source_quote": "Students can browse food items."},
+            {"item": "Students can add items to a cart", "source_quote": "Students can add items to a cart."},
+            {"item": "Students can place orders online", "source_quote": "Students can place orders online."},
+            {"item": "The system should support online payments", "source_quote": "The system should support online payments."},
+            {"item": "Students should receive order confirmation notifications", "source_quote": "Students should receive order confirmation notifications."},
+            {"item": "Admins can manage food items and orders", "source_quote": "Admins can manage food items and orders."}
+        ],
+        "unclear": [],
+        "missing": [
+            {"field": "Project deadline and timeline", "risk": "high"},
+            {"field": "Budget and cost constraints", "risk": "high"}
+        ]
+    }
+
+    graph = build_dependency_graph(food_delivery_analysis)
+    assert graph["dependency_count"] >= 4
+
+    deadline = next(
+        node for node in graph["nodes"]
+        if node["label"] == "Project deadline and timeline"
+    )
+    result = analyze_impact(food_delivery_analysis, deadline["id"], "confirmed")
+
+    assert result["changed_requirement"]["new_status"] == "confirmed"
+    assert result["risk_summary"]["high"] == 1
+    assert result["simulation_only"] is True
+
+    print("PASS: Food-delivery relationships and risk simulation.")

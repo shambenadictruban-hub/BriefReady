@@ -64,72 +64,54 @@ def _relationship_reason(first, second):
 
     rules = [
         (
-            (
-                "authentication",
-                "login",
-                "signin",
-                "registered account",
-                "user account"
-            ),
-            (
-                "user role",
-                "role based",
-                "permission",
-                "access control"
-            ),
-            "Role-based access control depends on users being authenticated."
+            ("authentication", "login", "signin", "registration", "register", "user account"),
+            ("user role", "role based", "permission", "access control", "admin access"),
+            "Role-based permissions depend on user registration and authentication."
         ),
         (
-            (
-                "database",
-                "mysql",
-                "postgresql",
-                "mongodb"
-            ),
-            (
-                "data storage",
-                "data retention",
-                "database backup",
-                "backup and recovery"
-            ),
-            "Data storage and backup requirements depend on the database choice."
+            ("database", "mysql", "postgresql", "mongodb", "sqlite", "data storage"),
+            ("data retention", "database backup", "backup and recovery", "restore", "migration"),
+            "Backup, recovery, and data-retention requirements depend on the database choice."
         ),
         (
-            (
-                "payment",
-                "payment gateway",
-                "checkout"
-            ),
-            (
-                "payment confirmation",
-                "refund",
-                "transaction"
-            ),
-            "Transaction-related requirements depend on the payment system."
+            ("payment", "payment gateway", "online payment", "checkout"),
+            ("payment confirmation", "refund", "transaction", "order payment"),
+            "Transaction and refund requirements depend on the payment system."
         ),
         (
-            (
-                "email verification",
-                "email confirmation"
-            ),
-            (
-                "registration confirmation",
-                "account activation"
-            ),
-            "Confirmation depends on the email verification process."
+            ("email verification", "email confirmation", "registration"),
+            ("registration confirmation", "account activation", "verify account"),
+            "Account activation depends on the registration and verification process."
         ),
         (
-            (
-                "deployment",
-                "hosting",
-                "server"
-            ),
-            (
-                "availability",
-                "scalability",
-                "server monitoring"
-            ),
-            "Operational requirements depend on the deployment environment."
+            ("deployment", "hosting", "server", "cloud platform"),
+            ("availability", "scalability", "server monitoring", "uptime"),
+            "Availability and operational monitoring depend on the deployment environment."
+        ),
+        (
+            ("browse food", "browse items", "product catalog", "food catalog", "menu", "search food"),
+            ("shopping cart", "add items to cart", "cart"),
+            "A shopping cart depends on the product or food catalog that students browse."
+        ),
+        (
+            ("shopping cart", "add items to cart", "cart"),
+            ("place orders", "order placement", "checkout", "submit order"),
+            "Order placement depends on the items selected in the shopping cart."
+        ),
+        (
+            ("place orders", "order placement", "checkout", "submit order"),
+            ("online payment", "payment processing", "payment gateway", "support online payments"),
+            "Online payment processing is part of completing an order."
+        ),
+        (
+            ("place orders", "order placement", "submit order"),
+            ("order confirmation", "confirmation notification", "order notification", "notify students"),
+            "Order confirmation notifications depend on a successfully placed order."
+        ),
+        (
+            ("admin", "manage food items", "manage products", "catalog management"),
+            ("food items", "product catalog", "menu", "inventory"),
+            "Administrative item management depends on the food or product catalog."
         )
     ]
 
@@ -137,7 +119,12 @@ def _relationship_reason(first, second):
         first_match = any(term in first_text for term in first_terms)
         second_match = any(term in second_text for term in second_terms)
 
-        if first_match and second_match:
+        # Dependencies are directional in the rule definition, but the
+        # requirements may appear in either order in the extracted list.
+        reverse_first_match = any(term in second_text for term in first_terms)
+        reverse_second_match = any(term in first_text for term in second_terms)
+
+        if (first_match and second_match) or (reverse_first_match and reverse_second_match):
             return reason
 
     return None

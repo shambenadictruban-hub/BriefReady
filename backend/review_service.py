@@ -1,6 +1,7 @@
 
 import sqlite3
 import uuid
+import json
 from pathlib import Path
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
@@ -68,6 +69,11 @@ def initialize_review_database():
                     REFERENCES reviews(id) ON DELETE CASCADE
             );
         """)
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(brief_versions)")}
+        if "decisions" not in columns:
+            connection.execute(
+                "ALTER TABLE brief_versions ADD COLUMN decisions TEXT NOT NULL DEFAULT '{}'"
+            )
 
 
 def _extract_requirements(analysis):
@@ -156,6 +162,11 @@ def create_review(original_request, analysis, brief):
             """,
             (review_id, brief, "Initial brief", created_at)
         )
+        initial_decisions = {item["id"]: "pending" for item in requirements}
+        connection.execute(
+            "UPDATE brief_versions SET decisions = ? WHERE review_id = ? AND version_number = 1",
+            (json.dumps(initial_decisions, sort_keys=True), review_id)
+        )
 
     return {
         "success": True,
@@ -202,10 +213,15 @@ def get_review(review_id):
             """,
             (review_id,)
         ).fetchall()
+        current_version = connection.execute(
+            "SELECT COALESCE(MAX(version_number), 1) FROM brief_versions WHERE review_id = ?",
+            (review_id,)
+        ).fetchone()[0]
 
     return {
         "success": True,
         "review": dict(review),
+        "current_version": current_version,
         "requirements": [dict(row) for row in requirements],
         "comments": [dict(row) for row in comments],
         "versions": [dict(row) for row in versions]
@@ -232,6 +248,30 @@ def add_comment(review_id, requirement_id, comment):
 
         if exists is None:
             raise ValueError("Requirement was not found.")
+
+        # Treat rapid repeat submissions of the same comment as retries,
+        # preventing accidental duplicate rows from double-clicks/retries.
+        recent_comments = connection.execute(
+            """
+            SELECT id, created_at FROM comments
+            WHERE review_id = ? AND requirement_id = ? AND comment = ?
+            ORDER BY id DESC LIMIT 5
+            """,
+            (review_id, requirement_id, comment)
+        ).fetchall()
+
+        now = datetime.now(timezone.utc)
+        for recent in recent_comments:
+            try:
+                created = datetime.fromisoformat(recent["created_at"])
+                if (now - created).total_seconds() <= 120:
+                    return {
+                        "success": True,
+                        "comment_id": recent["id"],
+                        "duplicate": True
+                    }
+            except (TypeError, ValueError):
+                continue
 
         cursor = connection.execute(
             """
@@ -308,19 +348,25 @@ def save_brief_version(review_id, brief, change_note=""):
         ).fetchone()
 
         next_version = (current["latest"] or 0) + 1
+        decisions = connection.execute(
+            "SELECT id, decision FROM requirements WHERE review_id = ? ORDER BY rowid",
+            (review_id,)
+        ).fetchall()
+        decision_snapshot = {row["id"]: row["decision"] for row in decisions}
 
         connection.execute(
             """
             INSERT INTO brief_versions
-            (review_id, version_number, brief, change_note, created_at)
-            VALUES (?, ?, ?, ?, ?)
+            (review_id, version_number, brief, change_note, created_at, decisions)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
             (
                 review_id,
                 next_version,
                 brief.strip(),
                 change_note.strip(),
-                _now()
+                _now(),
+                json.dumps(decision_snapshot, sort_keys=True)
             )
         )
 
@@ -342,7 +388,7 @@ def get_versions(review_id):
 
         versions = connection.execute(
             """
-            SELECT version_number, brief, change_note, created_at
+            SELECT version_number, brief, change_note, created_at, decisions
             FROM brief_versions
             WHERE review_id = ?
             ORDER BY version_number ASC
@@ -350,9 +396,18 @@ def get_versions(review_id):
             (review_id,)
         ).fetchall()
 
+    version_items = []
+    for row in versions:
+        item = dict(row)
+        try:
+            item["decisions"] = json.loads(item.get("decisions") or "{}")
+        except (TypeError, json.JSONDecodeError):
+            item["decisions"] = {}
+        version_items.append(item)
+
     return {
         "success": True,
-        "versions": [dict(row) for row in versions]
+        "versions": version_items
     }
 
 
@@ -360,7 +415,7 @@ def compare_versions(review_id, from_version, to_version):
     with _connect() as connection:
         rows = connection.execute(
             """
-            SELECT version_number, brief
+            SELECT version_number, brief, decisions
             FROM brief_versions
             WHERE review_id = ?
             AND version_number IN (?, ?)
@@ -376,8 +431,30 @@ def compare_versions(review_id, from_version, to_version):
     if from_version not in versions or to_version not in versions:
         raise ValueError("One or both brief versions were not found.")
 
-    old_lines = versions[from_version].splitlines()
-    new_lines = versions[to_version].splitlines()
+    old_record = next(row for row in rows if row["version_number"] == from_version)
+    new_record = next(row for row in rows if row["version_number"] == to_version)
+    old_lines = old_record["brief"].splitlines()
+    new_lines = new_record["brief"].splitlines()
+
+    try:
+        old_decisions = json.loads(old_record["decisions"] or "{}")
+    except (TypeError, json.JSONDecodeError):
+        old_decisions = {}
+    try:
+        new_decisions = json.loads(new_record["decisions"] or "{}")
+    except (TypeError, json.JSONDecodeError):
+        new_decisions = {}
+
+    decision_changes = []
+    for requirement_id in sorted(set(old_decisions) | set(new_decisions)):
+        before = old_decisions.get(requirement_id, "not recorded")
+        after = new_decisions.get(requirement_id, "not recorded")
+        if before != after:
+            decision_changes.append({
+                "requirement_id": requirement_id,
+                "old": before,
+                "new": after
+            })
 
     changes = list(SequenceMatcher(
         None,
@@ -389,6 +466,7 @@ def compare_versions(review_id, from_version, to_version):
         "success": True,
         "from_version": from_version,
         "to_version": to_version,
+        "decision_changes": decision_changes,
         "changes": [
             {
                 "type": tag,

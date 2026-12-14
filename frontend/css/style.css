@@ -621,11 +621,62 @@ button:disabled {
 }
 
 .copy-status {
-    margin-top: 12px;
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 1000;
+    max-width: min(420px, calc(100vw - 32px));
+    margin: 0;
+    padding: 12px 16px;
+    border: 1px solid #a8ddc5;
+    border-radius: 10px;
+    background: #effaf4;
     color: #116b48;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
     font-size: 13px;
     font-weight: 600;
-    min-height: 20px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+    pointer-events: none;
+}
+
+.copy-status.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.copy-status.copy-status-error {
+    border-color: #e6b3b3;
+    background: #fff2f2;
+    color: #9b2525;
+}
+
+.evidence-clickable {
+    cursor: pointer;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.evidence-clickable:hover,
+.evidence-clickable:focus-visible {
+    border-color: var(--accent);
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(42, 105, 170, 0.12);
+}
+
+.evidence-text {
+    display: block;
+    border-radius: 5px;
+    padding: 3px 5px;
+    transition: background-color 180ms ease, color 180ms ease;
+}
+
+.evidence-text.is-highlighted {
+    background: #fff1a8;
+    color: #513d00;
+    outline: 2px solid #e7c84c;
 }
 
 /* FOOTER */
