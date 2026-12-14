@@ -5,7 +5,14 @@ import hashlib
 
 def _normalise(text):
     """Convert text into a consistent format for matching."""
-    return re.sub(r"\s+", " ", str(text or "").lower()).strip()
+    value = re.sub(r"\s+", " ", str(text or "").lower()).strip()
+
+    # Normalize common wording variations.
+    value = re.sub(r"\blog[\s-]+in\b", "login", value)
+    value = re.sub(r"\bsign[\s-]+in\b", "signin", value)
+    value = re.sub(r"\brole[\s-]+based\b", "role based", value)
+
+    return value
 
 
 def _make_id(category, text, index):
@@ -57,28 +64,71 @@ def _relationship_reason(first, second):
 
     rules = [
         (
-            ("authentication", "login", "sign in"),
-            ("user role", "permission", "access control"),
-            "Access permissions depend on the authentication system."
+            (
+                "authentication",
+                "login",
+                "signin",
+                "registered account",
+                "user account"
+            ),
+            (
+                "user role",
+                "role based",
+                "permission",
+                "access control"
+            ),
+            "Role-based access control depends on users being authenticated."
         ),
         (
-            ("database", "mysql", "postgresql", "mongodb"),
-            ("data storage", "data retention", "database backup"),
+            (
+                "database",
+                "mysql",
+                "postgresql",
+                "mongodb"
+            ),
+            (
+                "data storage",
+                "data retention",
+                "database backup",
+                "backup and recovery"
+            ),
             "Data storage and backup requirements depend on the database choice."
         ),
         (
-            ("payment", "payment gateway", "checkout"),
-            ("payment confirmation", "refund", "transaction"),
+            (
+                "payment",
+                "payment gateway",
+                "checkout"
+            ),
+            (
+                "payment confirmation",
+                "refund",
+                "transaction"
+            ),
             "Transaction-related requirements depend on the payment system."
         ),
         (
-            ("email verification", "email confirmation"),
-            ("registration confirmation", "account activation"),
+            (
+                "email verification",
+                "email confirmation"
+            ),
+            (
+                "registration confirmation",
+                "account activation"
+            ),
             "Confirmation depends on the email verification process."
         ),
         (
-            ("deployment", "hosting", "server"),
-            ("availability", "scalability", "server monitoring"),
+            (
+                "deployment",
+                "hosting",
+                "server"
+            ),
+            (
+                "availability",
+                "scalability",
+                "server monitoring"
+            ),
             "Operational requirements depend on the deployment environment."
         )
     ]

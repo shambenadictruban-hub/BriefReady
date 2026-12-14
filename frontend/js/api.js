@@ -10,6 +10,39 @@ const MAX_RETRIES = 1;
 
 
 // ==========================================
+// COMMON JSON REQUEST
+// ==========================================
+
+async function apiJSON(path, options = {}, timeout = API_TIMEOUT) {
+    const response = await fetchWithTimeout(
+        `${API_BASE_URL}${path}`,
+        {
+            ...options,
+            headers: {
+                "Content-Type": "application/json",
+                ...(options.headers || {})
+            }
+        },
+        timeout
+    );
+
+    let data;
+
+    try {
+        data = await response.json();
+    } catch {
+        throw new Error("Invalid response received from the backend.");
+    }
+
+    if (!response.ok || data.success === false) {
+        throw new Error(data.error || "The request failed.");
+    }
+
+    return data;
+}
+
+
+// ==========================================
 // FETCH WITH TIMEOUT
 // ==========================================
 
@@ -153,7 +186,6 @@ async function analyzeMultipleDocuments(files) {
     const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
     for (const file of files) {
-
         const filename = file.name.toLowerCase();
 
         if (!allowedExtensions.some(ext => filename.endsWith(ext))) {
@@ -163,9 +195,7 @@ async function analyzeMultipleDocuments(files) {
         }
 
         if (file.size === 0) {
-            throw new Error(
-                `${file.name}: This file is empty.`
-            );
+            throw new Error(`${file.name}: This file is empty.`);
         }
 
         if (file.size > MAX_FILE_SIZE) {
@@ -217,41 +247,13 @@ async function analyzeMultipleDocuments(files) {
 async function getDependencyGraph(analysis) {
 
     if (!analysis || typeof analysis !== "object") {
-        throw new Error(
-            "Valid project analysis is required."
-        );
+        throw new Error("Valid project analysis is required.");
     }
 
-    const response = await fetchWithTimeout(
-        `${API_BASE_URL}/api/dependency-analysis`,
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                analysis: analysis
-            })
-        }
-    );
-
-    let data;
-
-    try {
-        data = await response.json();
-    } catch {
-        throw new Error(
-            "Invalid dependency graph response."
-        );
-    }
-
-    if (!response.ok || data.success !== true) {
-        throw new Error(
-            data.error || "Unable to generate dependency graph."
-        );
-    }
-
-    return data;
+    return await apiJSON("/api/dependency-analysis", {
+        method: "POST",
+        body: JSON.stringify({ analysis })
+    });
 }
 
 
@@ -266,15 +268,11 @@ async function simulateDependencyImpact(
 ) {
 
     if (!analysis || typeof analysis !== "object") {
-        throw new Error(
-            "Valid project analysis is required."
-        );
+        throw new Error("Valid project analysis is required.");
     }
 
     if (!requirementId) {
-        throw new Error(
-            "Please select a requirement."
-        );
+        throw new Error("Please select a requirement.");
     }
 
     const allowedStatuses = [
@@ -284,41 +282,190 @@ async function simulateDependencyImpact(
     ];
 
     if (!allowedStatuses.includes(newStatus)) {
-        throw new Error(
-            "Invalid requirement status."
-        );
+        throw new Error("Invalid requirement status.");
     }
 
-    const response = await fetchWithTimeout(
-        `${API_BASE_URL}/api/dependency-analysis`,
+    return await apiJSON("/api/dependency-analysis", {
+        method: "POST",
+        body: JSON.stringify({
+            analysis,
+            changed_requirement_id: requirementId,
+            new_status: newStatus
+        })
+    });
+}
+
+
+// ==========================================
+// CLIENT REVIEW — CREATE SESSION
+// ==========================================
+
+async function createReviewSession(
+    originalRequest,
+    analysis,
+    brief
+) {
+    if (!originalRequest || !analysis || typeof analysis !== "object") {
+        throw new Error("Project analysis is required to create a review.");
+    }
+
+    return await apiJSON("/api/reviews", {
+        method: "POST",
+        body: JSON.stringify({
+            original_request: originalRequest,
+            analysis,
+            brief: brief || ""
+        })
+    });
+}
+
+
+// ==========================================
+// CLIENT REVIEW — GET SESSION
+// ==========================================
+
+async function getReviewSession(reviewId) {
+    if (!reviewId) {
+        throw new Error("Review ID is required.");
+    }
+
+    return await apiJSON(
+        `/api/reviews/${encodeURIComponent(reviewId)}`
+    );
+}
+
+
+// ==========================================
+// CLIENT REVIEW — ADD COMMENT
+// ==========================================
+
+async function addRequirementComment(
+    reviewId,
+    requirementId,
+    comment
+) {
+    if (!reviewId || !requirementId) {
+        throw new Error("Review and requirement IDs are required.");
+    }
+
+    if (typeof comment !== "string" || !comment.trim()) {
+        throw new Error("Please enter a comment.");
+    }
+
+    return await apiJSON(
+        `/api/reviews/${encodeURIComponent(reviewId)}/requirements/${encodeURIComponent(requirementId)}/comments`,
         {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
             body: JSON.stringify({
-                analysis: analysis,
-                changed_requirement_id: requirementId,
-                new_status: newStatus
+                comment: comment.trim()
             })
         }
     );
+}
 
-    let data;
 
-    try {
-        data = await response.json();
-    } catch {
-        throw new Error(
-            "Invalid impact analysis response."
-        );
+// ==========================================
+// CLIENT REVIEW — APPROVE OR REJECT
+// ==========================================
+
+async function updateRequirementDecision(
+    reviewId,
+    requirementId,
+    decision
+) {
+    const allowedDecisions = [
+        "approved",
+        "rejected",
+        "pending"
+    ];
+
+    if (!reviewId || !requirementId) {
+        throw new Error("Review and requirement IDs are required.");
     }
 
-    if (!response.ok || data.success !== true) {
-        throw new Error(
-            data.error || "Unable to simulate requirement impact."
-        );
+    if (!allowedDecisions.includes(decision)) {
+        throw new Error("Invalid review decision.");
     }
 
-    return data;
+    return await apiJSON(
+        `/api/reviews/${encodeURIComponent(reviewId)}/requirements/${encodeURIComponent(requirementId)}/decision`,
+        {
+            method: "PATCH",
+            body: JSON.stringify({ decision })
+        }
+    );
+}
+
+
+// ==========================================
+// CLIENT REVIEW — SAVE BRIEF VERSION
+// ==========================================
+
+async function saveBriefVersion(
+    reviewId,
+    brief,
+    changeNote = ""
+) {
+    if (!reviewId) {
+        throw new Error("Review ID is required.");
+    }
+
+    if (typeof brief !== "string" || !brief.trim()) {
+        throw new Error("Brief content cannot be empty.");
+    }
+
+    return await apiJSON(
+        `/api/reviews/${encodeURIComponent(reviewId)}/versions`,
+        {
+            method: "POST",
+            body: JSON.stringify({
+                brief,
+                change_note: changeNote
+            })
+        }
+    );
+}
+
+
+// ==========================================
+// CLIENT REVIEW — GET VERSION HISTORY
+// ==========================================
+
+async function getBriefVersions(reviewId) {
+    if (!reviewId) {
+        throw new Error("Review ID is required.");
+    }
+
+    return await apiJSON(
+        `/api/reviews/${encodeURIComponent(reviewId)}/versions`
+    );
+}
+
+
+// ==========================================
+// CLIENT REVIEW — COMPARE VERSIONS
+// ==========================================
+
+async function compareBriefVersions(
+    reviewId,
+    fromVersion,
+    toVersion
+) {
+    if (!reviewId) {
+        throw new Error("Review ID is required.");
+    }
+
+    if (
+        !Number.isInteger(fromVersion) ||
+        !Number.isInteger(toVersion) ||
+        fromVersion < 1 ||
+        toVersion < 1 ||
+        fromVersion === toVersion
+    ) {
+        throw new Error("Please select two different valid versions.");
+    }
+
+    return await apiJSON(
+        `/api/reviews/${encodeURIComponent(reviewId)}/versions/compare?from=${fromVersion}&to=${toVersion}`
+    );
 }

@@ -28,7 +28,7 @@ const copyQuestionsBtn = document.getElementById("copyQuestionsBtn");
 const copyMessageBtn = document.getElementById("copyMessageBtn");
 const copyStatus = document.getElementById("copyStatus");
 
-// Multi-document analysis controls
+// Multi-document controls
 const documentUpload = document.getElementById("documentUpload");
 const selectedDocuments = document.getElementById("selectedDocuments");
 const documentCount = document.getElementById("documentCount");
@@ -36,7 +36,7 @@ const analyzeDocumentsBtn = document.getElementById("analyzeDocumentsBtn");
 const documentStatus = document.getElementById("documentStatus");
 const documentResults = document.getElementById("documentResults");
 
-// Dependency and impact controls
+// Dependency controls
 const loadDependencyBtn = document.getElementById("loadDependencyBtn");
 const dependencyStatus = document.getElementById("dependencyStatus");
 const dependencyGraph = document.getElementById("dependencyGraph");
@@ -48,7 +48,6 @@ const impactResults = document.getElementById("impactResults");
 const riskSummary = document.getElementById("riskSummary");
 const riskSummaryContent = document.getElementById("riskSummaryContent");
 
-// Store the latest project analysis for dependency analysis.
 let currentAnalysis = null;
 
 
@@ -95,9 +94,7 @@ requestInput.addEventListener("input", () => {
 function createElement(tag, className, text) {
     const element = document.createElement(tag);
 
-    if (className) {
-        element.className = className;
-    }
+    if (className) element.className = className;
 
     if (text !== undefined && text !== null) {
         element.textContent = String(text);
@@ -136,15 +133,12 @@ function pythonOffsetToJsOffset(text, pythonOffset) {
 function displayOriginalRequest(request, analysis) {
     originalRequest.replaceChildren();
 
-    const confirmedItems = analysis.confirmed || [];
-    const unclearItems = analysis.unclear || [];
-
     const evidenceItems = [
-        ...confirmedItems.map(item => ({
+        ...(analysis.confirmed || []).map(item => ({
             ...item,
             evidenceType: "confirmed-evidence"
         })),
-        ...unclearItems.map(item => ({
+        ...(analysis.unclear || []).map(item => ({
             ...item,
             evidenceType: "unclear-evidence"
         }))
@@ -171,18 +165,17 @@ function displayOriginalRequest(request, analysis) {
         if (evidence.start < position) return;
 
         originalRequest.appendChild(
-            document.createTextNode(
-                request.slice(position, evidence.start)
+            document.createTextNode(request.slice(position, evidence.start))
+        );
+
+        originalRequest.appendChild(
+            createElement(
+                "mark",
+                evidence.type,
+                request.slice(evidence.start, evidence.end)
             )
         );
 
-        const mark = createElement(
-            "mark",
-            evidence.type,
-            request.slice(evidence.start, evidence.end)
-        );
-
-        originalRequest.appendChild(mark);
         position = evidence.end;
     });
 
@@ -193,99 +186,61 @@ function displayOriginalRequest(request, analysis) {
 
 
 // ==========================================
-// CONFIRMED REQUIREMENTS
+// ANALYSIS RESULT DISPLAY FUNCTIONS
 // ==========================================
 
 function displayConfirmed(items) {
     confirmedResults.replaceChildren();
 
     if (!items.length) {
-        showEmptyMessage(
-            confirmedResults,
-            "No confirmed requirements found."
-        );
+        showEmptyMessage(confirmedResults, "No confirmed requirements found.");
         return;
     }
 
     items.forEach(item => {
         const card = createElement("div", "result-item");
-
         card.appendChild(createElement("p", "", item.item));
-
-        card.appendChild(
-            createElement("small", "", `Evidence: "${item.source_quote}"`)
-        );
-
+        card.appendChild(createElement("small", "", `Evidence: "${item.source_quote}"`));
         confirmedResults.appendChild(card);
     });
 }
 
-
-// ==========================================
-// CONFLICT ALERT
-// ==========================================
-
 function displayConflictAlert(items) {
-    const oldAlert =
-        resultsSection.querySelector(".conflict-alert");
-
+    const oldAlert = resultsSection.querySelector(".conflict-alert");
     if (oldAlert) oldAlert.remove();
 
-    const conflicts = items.filter(
-        item => item.status === "conflict"
-    );
-
+    const conflicts = items.filter(item => item.status === "conflict");
     if (conflicts.length < 2) return;
 
     const alert = createElement("div", "conflict-alert");
-
     alert.setAttribute("role", "alert");
 
-    alert.appendChild(
-        createElement("h3", "", "Conflict Detected")
-    );
-
-    alert.appendChild(
-        createElement(
-            "p",
-            "",
-            "Two or more conflicting requirements were found. Please clarify which option is correct."
-        )
-    );
+    alert.appendChild(createElement("h3", "", "Conflict Detected"));
+    alert.appendChild(createElement(
+        "p",
+        "",
+        "Two or more conflicting requirements were found. Please clarify which option is correct."
+    ));
 
     const list = createElement("ul");
 
     conflicts.forEach(item => {
-        list.appendChild(
-            createElement(
-                "li",
-                "",
-                `${item.item}: "${item.source_quote}"`
-            )
-        );
+        list.appendChild(createElement(
+            "li",
+            "",
+            `${item.item}: "${item.source_quote}"`
+        ));
     });
 
     alert.appendChild(list);
-
-    resultsSection.insertBefore(
-        alert,
-        resultsSection.firstElementChild
-    );
+    resultsSection.insertBefore(alert, resultsSection.firstElementChild);
 }
-
-
-// ==========================================
-// UNCLEAR REQUIREMENTS
-// ==========================================
 
 function displayUnclear(items) {
     unclearResults.replaceChildren();
 
     if (!items.length) {
-        showEmptyMessage(
-            unclearResults,
-            "No unclear requirements found."
-        );
+        showEmptyMessage(unclearResults, "No unclear requirements found.");
         return;
     }
 
@@ -303,123 +258,70 @@ function displayUnclear(items) {
         }
 
         card.appendChild(createElement("p", "", item.item));
-
-        card.appendChild(
-            createElement("small", "", `Evidence: "${item.source_quote}"`)
-        );
-
-        card.appendChild(
-            createElement(
-                "small",
-                "",
-                `Risk: ${(item.risk || "med").toUpperCase()}`
-            )
-        );
-
-        card.appendChild(
-            createElement(
-                "small",
-                "",
-                `Status: ${(item.status || "unclear").replaceAll("_", " ")}`
-            )
-        );
+        card.appendChild(createElement("small", "", `Evidence: "${item.source_quote}"`));
+        card.appendChild(createElement("small", "", `Risk: ${(item.risk || "med").toUpperCase()}`));
+        card.appendChild(createElement(
+            "small",
+            "",
+            `Status: ${(item.status || "unclear").replaceAll("_", " ")}`
+        ));
 
         unclearResults.appendChild(card);
     });
 }
 
-
-// ==========================================
-// MISSING INFORMATION
-// ==========================================
-
 function displayMissing(items) {
     missingResults.replaceChildren();
 
     if (!items.length) {
-        showEmptyMessage(
-            missingResults,
-            "No missing information found."
-        );
+        showEmptyMessage(missingResults, "No missing information found.");
         return;
     }
 
     items.forEach(item => {
         const card = createElement("div", "result-item");
-
         card.appendChild(createElement("p", "", item.field));
         card.appendChild(createElement("small", "", item.status));
-
-        card.appendChild(
-            createElement(
-                "small",
-                "",
-                `Risk: ${(item.risk || "med").toUpperCase()}`
-            )
-        );
-
+        card.appendChild(createElement("small", "", `Risk: ${(item.risk || "med").toUpperCase()}`));
         missingResults.appendChild(card);
     });
 }
-
-
-// ==========================================
-// EXCLUDED REQUIREMENTS
-// ==========================================
 
 function displayExcluded(items) {
     excludedResults.replaceChildren();
 
     if (!items.length) {
-        showEmptyMessage(
-            excludedResults,
-            "No excluded requirements found."
-        );
+        showEmptyMessage(excludedResults, "No excluded requirements found.");
         return;
     }
 
     items.forEach(item => {
         const card = createElement("div", "result-item");
-
         card.appendChild(createElement("p", "", item.item));
-
-        card.appendChild(
-            createElement("small", "", `Source: "${item.source_quote}"`)
-        );
-
+        card.appendChild(createElement("small", "", `Source: "${item.source_quote}"`));
         excludedResults.appendChild(card);
     });
 }
-
-
-// ==========================================
-// DEFINITION OF DONE
-// ==========================================
 
 function displayDefinitionOfDone(items) {
     definitionResults.replaceChildren();
 
     if (!items.length) {
-        showEmptyMessage(
-            definitionResults,
-            "No completion criteria provided."
-        );
+        showEmptyMessage(definitionResults, "No completion criteria provided.");
         return;
     }
 
     items.forEach(item => {
         const card = createElement("div", "result-item");
-
         card.appendChild(createElement("p", "", item.criterion));
         card.appendChild(createElement("small", "", item.status));
-
         definitionResults.appendChild(card);
     });
 }
 
 
 // ==========================================
-// CLIENT QUESTIONS
+// CLIENT QUESTIONS AND MESSAGE DRAFT
 // ==========================================
 
 function displayQuestions(items) {
@@ -433,45 +335,28 @@ function displayQuestions(items) {
     };
 
     if (!items.length) {
-        showEmptyMessage(
-            questionResults,
-            "No client questions generated."
-        );
+        showEmptyMessage(questionResults, "No client questions generated.");
         questionsEditor.value = "";
         updateMessageDraft();
         return;
     }
 
     for (let tier = 1; tier <= 4; tier++) {
-        const tierItems = items.filter(
-            item => item.tier === tier
-        );
-
+        const tierItems = items.filter(item => item.tier === tier);
         if (!tierItems.length) continue;
 
         const group = createElement("div", "question-tier");
 
-        group.appendChild(
-            createElement(
-                "h4",
-                "question-tier-title",
-                `Tier ${tier}: ${tierNames[tier]}`
-            )
-        );
+        group.appendChild(createElement(
+            "h4",
+            "question-tier-title",
+            `Tier ${tier}: ${tierNames[tier]}`
+        ));
 
         tierItems.forEach(item => {
             const card = createElement("div", "result-item");
-
             card.appendChild(createElement("p", "", item.question));
-
-            card.appendChild(
-                createElement(
-                    "small",
-                    "",
-                    `Category: ${item.category}`
-                )
-            );
-
+            card.appendChild(createElement("small", "", `Category: ${item.category}`));
             group.appendChild(card);
         });
 
@@ -483,6 +368,44 @@ function displayQuestions(items) {
     ).join("\n\n");
 
     updateMessageDraft();
+}
+
+function updateMessageDraft() {
+    const questions = questionsEditor.value.trim();
+
+    if (!questions) {
+        messageDraft.value = "";
+        return;
+    }
+
+    if (messagePreset.value === "email") {
+        messageDraft.value =
+`Subject: Clarification Required for Your Project
+
+Hello,
+
+Thank you for sharing your project requirements.
+
+To make sure we understand your expectations correctly and prepare an accurate project brief, could you please clarify the following points?
+
+${questions}
+
+Your responses will help us finalize the project scope and expectations.
+
+Thank you for your time.
+
+Best regards,
+BriefReady Team`;
+    } else {
+        messageDraft.value =
+`Hi! We've reviewed your project request and need a few clarifications before finalizing the project brief.
+
+${questions}
+
+Please review these points and share your answers. This will help us align the project scope and expectations.
+
+Thank you!`;
+    }
 }
 
 
@@ -544,9 +467,7 @@ function buildProjectBrief(analysis) {
 
     if (analysis.definition_of_done.length) {
         analysis.definition_of_done.forEach((item, index) => {
-            sections.push(
-                `${index + 1}. ${item.criterion} [${item.status}]`
-            );
+            sections.push(`${index + 1}. ${item.criterion} [${item.status}]`);
         });
     } else {
         sections.push("No completion criteria provided.");
@@ -557,49 +478,6 @@ function buildProjectBrief(analysis) {
     );
 
     return sections.join("\n");
-}
-
-
-// ==========================================
-// MESSAGE PRESETS
-// ==========================================
-
-function updateMessageDraft() {
-    const questions = questionsEditor.value.trim();
-
-    if (!questions) {
-        messageDraft.value = "";
-        return;
-    }
-
-    if (messagePreset.value === "email") {
-        messageDraft.value =
-`Subject: Clarification Required for Your Project
-
-Hello,
-
-Thank you for sharing your project requirements.
-
-To make sure we understand your expectations correctly and prepare an accurate project brief, could you please clarify the following points?
-
-${questions}
-
-Your responses will help us finalize the project scope and expectations.
-
-Thank you for your time.
-
-Best regards,
-BriefReady Team`;
-    } else {
-        messageDraft.value =
-`Hi! We've reviewed your project request and need a few clarifications before finalizing the project brief.
-
-${questions}
-
-Please review these points and share your answers. This will help us align the project scope and expectations.
-
-Thank you!`;
-    }
 }
 
 
@@ -628,22 +506,20 @@ async function copyText(text, successMessage) {
             const copied = document.execCommand("copy");
             temporary.remove();
 
-            if (!copied) {
-                throw new Error("Copy command was not successful.");
-            }
+            if (!copied) throw new Error("Copy command was not successful.");
         }
 
         copyStatus.textContent = successMessage;
+
     } catch (error) {
         console.error("Clipboard error:", error);
-        copyStatus.textContent =
-            "Copy failed. Please select and copy the text manually.";
+        copyStatus.textContent = "Copy failed. Please select and copy the text manually.";
     }
 }
 
 
 // ==========================================
-// RESET DEPENDENCY ANALYSIS
+// DEPENDENCY ANALYSIS
 // ==========================================
 
 function resetDependencyAnalysis() {
@@ -662,105 +538,50 @@ function resetDependencyAnalysis() {
 
     impactResults.replaceChildren();
     riskSummaryContent.replaceChildren();
-
     dependencyRequirement.replaceChildren();
 
-    dependencyRequirement.appendChild(
-        createElement(
-            "option",
-            "",
-            "Select a requirement"
-        )
-    );
-
-    dependencyRequirement.firstElementChild.value = "";
+    const option = createElement("option", "", "Select a requirement");
+    option.value = "";
+    dependencyRequirement.appendChild(option);
 }
-
-
-// ==========================================
-// DISPLAY DEPENDENCY GRAPH
-// ==========================================
 
 function displayDependencyGraph(graph) {
     dependencyGraph.replaceChildren();
 
-    const nodes = Array.isArray(graph.nodes)
-        ? graph.nodes
-        : [];
-
-    const edges = Array.isArray(graph.edges)
-        ? graph.edges
-        : [];
+    const nodes = Array.isArray(graph.nodes) ? graph.nodes : [];
+    const edges = Array.isArray(graph.edges) ? graph.edges : [];
 
     if (!nodes.length) {
         showEmptyMessage(
             dependencyGraph,
             "No requirements were available to build a dependency graph."
         );
-
         impactPanel.hidden = true;
         return;
     }
 
-    const nodeHeading = createElement(
-        "h3",
-        "",
-        `Requirements (${nodes.length})`
+    dependencyGraph.appendChild(
+        createElement("h3", "", `Requirements (${nodes.length})`)
     );
 
-    dependencyGraph.appendChild(nodeHeading);
-
-    const nodeContainer = createElement(
-        "div",
-        "dependency-nodes"
-    );
+    const nodeContainer = createElement("div", "dependency-nodes");
 
     nodes.forEach(node => {
-        const card = createElement(
-            "article",
-            "dependency-node"
-        );
+        const card = createElement("article", "dependency-node");
 
-        card.appendChild(
-            createElement("p", "", node.label)
-        );
-
-        card.appendChild(
-            createElement(
-                "small",
-                "",
-                `Category: ${node.category || "Not specified"}`
-            )
-        );
-
-        card.appendChild(
-            createElement(
-                "small",
-                "",
-                `Status: ${node.status || "Not specified"}`
-            )
-        );
-
-        card.appendChild(
-            createElement(
-                "small",
-                "",
-                `Risk: ${(node.risk || "med").toUpperCase()}`
-            )
-        );
+        card.appendChild(createElement("p", "", node.label));
+        card.appendChild(createElement("small", "", `Category: ${node.category || "Not specified"}`));
+        card.appendChild(createElement("small", "", `Status: ${node.status || "Not specified"}`));
+        card.appendChild(createElement("small", "", `Risk: ${(node.risk || "med").toUpperCase()}`));
 
         nodeContainer.appendChild(card);
     });
 
     dependencyGraph.appendChild(nodeContainer);
 
-    const edgeHeading = createElement(
-        "h3",
-        "",
-        `Dependencies (${edges.length})`
+    dependencyGraph.appendChild(
+        createElement("h3", "", `Dependencies (${edges.length})`)
     );
-
-    dependencyGraph.appendChild(edgeHeading);
 
     if (!edges.length) {
         dependencyGraph.appendChild(
@@ -771,68 +592,36 @@ function displayDependencyGraph(graph) {
             )
         );
     } else {
-        const edgeContainer = createElement(
-            "div",
-            "dependency-edges"
-        );
-
-        const nodeLookup = new Map(
-            nodes.map(node => [node.id, node.label])
-        );
+        const edgeContainer = createElement("div", "dependency-edges");
+        const nodeLookup = new Map(nodes.map(node => [node.id, node.label]));
 
         edges.forEach(edge => {
-            const edgeCard = createElement(
-                "article",
-                "dependency-edge"
+            const card = createElement("article", "dependency-edge");
+
+            card.appendChild(createElement(
+                "p",
+                "",
+                `${nodeLookup.get(edge.source) || "Unknown requirement"} → ${nodeLookup.get(edge.target) || "Unknown requirement"}`
+            ));
+
+            card.appendChild(
+                createElement("small", "", edge.reason || "Related requirements.")
             );
 
-            const sourceLabel =
-                nodeLookup.get(edge.source) || "Unknown requirement";
-
-            const targetLabel =
-                nodeLookup.get(edge.target) || "Unknown requirement";
-
-            edgeCard.appendChild(
-                createElement(
-                    "p",
-                    "",
-                    `${sourceLabel} → ${targetLabel}`
-                )
-            );
-
-            edgeCard.appendChild(
-                createElement(
-                    "small",
-                    "",
-                    edge.reason || "Related requirements."
-                )
-            );
-
-            edgeContainer.appendChild(edgeCard);
+            edgeContainer.appendChild(card);
         });
 
         dependencyGraph.appendChild(edgeContainer);
     }
 
-    // Populate requirement selector.
     dependencyRequirement.replaceChildren();
 
-    const placeholder = createElement(
-        "option",
-        "",
-        "Select a requirement"
-    );
-
+    const placeholder = createElement("option", "", "Select a requirement");
     placeholder.value = "";
     dependencyRequirement.appendChild(placeholder);
 
     nodes.forEach(node => {
-        const option = createElement(
-            "option",
-            "",
-            node.label
-        );
-
+        const option = createElement("option", "", node.label);
         option.value = node.id;
         dependencyRequirement.appendChild(option);
     });
@@ -840,23 +629,15 @@ function displayDependencyGraph(graph) {
     impactPanel.hidden = false;
 }
 
-
-// ==========================================
-// GENERATE DEPENDENCY GRAPH
-// ==========================================
-
 async function handleDependencyGraph() {
     if (!currentAnalysis) {
-        dependencyStatus.textContent =
-            "Please analyze a project request first.";
+        dependencyStatus.textContent = "Please analyze a project request first.";
         return;
     }
 
     loadDependencyBtn.disabled = true;
     loadDependencyBtn.textContent = "Generating Graph...";
-
-    dependencyStatus.textContent =
-        "Finding relationships between project requirements...";
+    dependencyStatus.textContent = "Finding relationships between project requirements...";
 
     impactPanel.hidden = true;
     riskSummary.hidden = true;
@@ -865,9 +646,7 @@ async function handleDependencyGraph() {
         const response = await getDependencyGraph(currentAnalysis);
 
         if (!response.graph) {
-            throw new Error(
-                "The backend did not return a dependency graph."
-            );
+            throw new Error("The backend did not return a dependency graph.");
         }
 
         displayDependencyGraph(response.graph);
@@ -877,9 +656,7 @@ async function handleDependencyGraph() {
 
     } catch (error) {
         console.error("Dependency graph error:", error);
-
-        dependencyStatus.textContent =
-            error.message || "Unable to generate dependency graph.";
+        dependencyStatus.textContent = error.message || "Unable to generate dependency graph.";
 
     } finally {
         loadDependencyBtn.disabled = false;
@@ -887,51 +664,26 @@ async function handleDependencyGraph() {
     }
 }
 
-
-// ==========================================
-// DISPLAY IMPACT RESULTS
-// ==========================================
-
 function displayImpactResults(data) {
     impactResults.replaceChildren();
 
     const changed = data.changed_requirement || {};
+    const changedCard = createElement("article", "result-item");
 
-    const changedCard = createElement(
-        "article",
-        "result-item"
+    changedCard.appendChild(
+        createElement("h3", "", "Requirement Status Changed (Simulation)")
     );
 
     changedCard.appendChild(
-        createElement(
-            "h3",
-            "",
-            "Requirement Status Changed (Simulation)"
-        )
+        createElement("p", "", changed.label || "Selected requirement")
     );
 
     changedCard.appendChild(
-        createElement(
-            "p",
-            "",
-            changed.label || "Selected requirement"
-        )
+        createElement("small", "", `Previous status: ${changed.old_status || "Unknown"}`)
     );
 
     changedCard.appendChild(
-        createElement(
-            "small",
-            "",
-            `Previous status: ${changed.old_status || "Unknown"}`
-        )
-    );
-
-    changedCard.appendChild(
-        createElement(
-            "small",
-            "",
-            `Simulated status: ${changed.new_status || "Unknown"}`
-        )
+        createElement("small", "", `Simulated status: ${changed.new_status || "Unknown"}`)
     );
 
     impactResults.appendChild(changedCard);
@@ -941,11 +693,7 @@ function displayImpactResults(data) {
         : [];
 
     impactResults.appendChild(
-        createElement(
-            "h3",
-            "",
-            `Affected Requirements (${affected.length})`
-        )
+        createElement("h3", "", `Affected Requirements (${affected.length})`)
     );
 
     if (!affected.length) {
@@ -958,71 +706,35 @@ function displayImpactResults(data) {
         );
     } else {
         affected.forEach(item => {
-            const card = createElement(
-                "article",
-                "result-item"
-            );
-
-            card.appendChild(
-                createElement("p", "", item.label)
-            );
-
-            card.appendChild(
-                createElement(
-                    "small",
-                    "",
-                    item.reason || "Connected dependency."
-                )
-            );
-
+            const card = createElement("article", "result-item");
+            card.appendChild(createElement("p", "", item.label));
+            card.appendChild(createElement("small", "", item.reason || "Connected dependency."));
             impactResults.appendChild(card);
         });
     }
 }
 
-
-// ==========================================
-// DISPLAY SIMULATED RISK SUMMARY
-// ==========================================
-
 function displayRiskSummary(summary) {
     riskSummaryContent.replaceChildren();
 
-    const riskLevels = [
+    [
         ["High", summary.high || 0],
         ["Medium", summary.med || 0],
         ["Low", summary.low || 0]
-    ];
-
-    riskLevels.forEach(([level, count]) => {
-        const item = createElement(
-            "div",
-            "result-item"
-        );
-
+    ].forEach(([level, count]) => {
+        const item = createElement("div", "result-item");
         item.appendChild(
-            createElement(
-                "p",
-                "",
-                `${level} risk missing requirements: ${count}`
-            )
+            createElement("p", "", `${level} risk missing requirements: ${count}`)
         );
-
         riskSummaryContent.appendChild(item);
     });
 
     riskSummary.hidden = false;
 }
 
-
-// ==========================================
-// SIMULATE REQUIREMENT IMPACT
-// ==========================================
-
 async function handleImpactSimulation() {
     if (!currentAnalysis) {
-        dependencyStatus.textContent =
-            "Please analyze a project request first.";
+        dependencyStatus.textContent = "Please analyze a project request first.";
         return;
     }
 
@@ -1030,13 +742,10 @@ async function handleImpactSimulation() {
     const newStatus = dependencyNewStatus.value;
 
     if (!requirementId) {
-        impactResults.replaceChildren();
-
         showEmptyMessage(
             impactResults,
             "Please select a requirement before simulating its impact."
         );
-
         return;
     }
 
@@ -1059,11 +768,8 @@ async function handleImpactSimulation() {
             displayRiskSummary(response.risk_summary);
         }
 
-        // Display the graph with the simulated status.
         if (response.graph) {
             displayDependencyGraph(response.graph);
-
-            // Keep the selected requirement available.
             dependencyRequirement.value = requirementId;
         }
 
@@ -1072,9 +778,6 @@ async function handleImpactSimulation() {
 
     } catch (error) {
         console.error("Impact simulation error:", error);
-
-        impactResults.replaceChildren();
-
         showEmptyMessage(
             impactResults,
             error.message || "Unable to simulate requirement impact."
@@ -1088,7 +791,7 @@ async function handleImpactSimulation() {
 
 
 // ==========================================
-// DISPLAY ALL ANALYSIS RESULTS
+// DISPLAY ANALYSIS
 // ==========================================
 
 function displayAnalysis(data) {
@@ -1099,23 +802,16 @@ function displayAnalysis(data) {
     }
 
     const normalizedAnalysis = {
-        confirmed: Array.isArray(analysis.confirmed)
-            ? analysis.confirmed : [],
-        unclear: Array.isArray(analysis.unclear)
-            ? analysis.unclear : [],
-        missing: Array.isArray(analysis.missing)
-            ? analysis.missing : [],
-        excluded: Array.isArray(analysis.excluded)
-            ? analysis.excluded : [],
+        confirmed: Array.isArray(analysis.confirmed) ? analysis.confirmed : [],
+        unclear: Array.isArray(analysis.unclear) ? analysis.unclear : [],
+        missing: Array.isArray(analysis.missing) ? analysis.missing : [],
+        excluded: Array.isArray(analysis.excluded) ? analysis.excluded : [],
         definition_of_done: Array.isArray(analysis.definition_of_done)
             ? analysis.definition_of_done : [],
-        questions: Array.isArray(analysis.questions)
-            ? analysis.questions : []
+        questions: Array.isArray(analysis.questions) ? analysis.questions : []
     };
 
-    // Save the latest analysis for Feature 2.
     currentAnalysis = normalizedAnalysis;
-
     resetDependencyAnalysis();
 
     const request = typeof data.original_request === "string"
@@ -1123,9 +819,7 @@ function displayAnalysis(data) {
         : requestInput.value;
 
     displayConflictAlert(normalizedAnalysis.unclear);
-
     displayOriginalRequest(request, normalizedAnalysis);
-
     displayConfirmed(normalizedAnalysis.confirmed);
     displayUnclear(normalizedAnalysis.unclear);
     displayMissing(normalizedAnalysis.missing);
@@ -1145,138 +839,87 @@ function displayAnalysis(data) {
 
 
 // ==========================================
-// ANALYZE BUTTON
+// PROJECT ANALYSIS
 // ==========================================
 
 async function handleAnalysis() {
     const projectRequest = requestInput.value.trim();
 
     if (!projectRequest) {
-        statusMessage.textContent =
-            "Please enter your project description first.";
-
+        statusMessage.textContent = "Please enter your project description first.";
         requestInput.focus();
         return;
     }
 
     analyzeButton.disabled = true;
-
-    analyzeButton.querySelector("span").textContent =
-        "Analyzing...";
-
-    statusMessage.textContent =
-        "Connecting to BriefReady AI. Please wait...";
+    analyzeButton.querySelector("span").textContent = "Analyzing...";
+    statusMessage.textContent = "Connecting to BriefReady AI. Please wait...";
 
     copyStatus.textContent = "";
     resultsSection.hidden = true;
 
     try {
         const maskedRequest = maskSensitiveInfo(projectRequest);
-
         const response = await analyzeProjectRequest(maskedRequest);
 
         if (!response || !response.analysis) {
-            throw new Error(
-                "The backend returned an invalid analysis."
-            );
+            throw new Error("The backend returned an invalid analysis.");
         }
 
         displayAnalysis(response);
-
-        statusMessage.textContent =
-            "Analysis completed successfully!";
+        statusMessage.textContent = "Analysis completed successfully!";
 
     } catch (error) {
-        statusMessage.textContent =
-            error.message || "Something went wrong. Please try again.";
-
+        statusMessage.textContent = error.message || "Something went wrong. Please try again.";
         console.error("BriefReady error:", error);
 
     } finally {
         analyzeButton.disabled = false;
-
-        analyzeButton.querySelector("span").textContent =
-            "Analyze Request";
+        analyzeButton.querySelector("span").textContent = "Analyze Request";
     }
 }
 
 
 // ==========================================
-// MULTI-DOCUMENT ANALYSIS DISPLAY
+// MULTI-DOCUMENT ANALYSIS
 // ==========================================
 
 function displayMultiDocumentResults(data) {
     documentResults.replaceChildren();
 
-    const heading = createElement(
-        "h2",
-        "",
-        `Analysis of ${data.document_count} Documents`
+    documentResults.appendChild(
+        createElement("h2", "", `Analysis of ${data.document_count} Documents`)
     );
-
-    documentResults.appendChild(heading);
 
     (data.documents || []).forEach(documentResult => {
         const card = createElement("article", "result-card");
-
-        card.appendChild(
-            createElement("h3", "", documentResult.filename)
-        );
+        card.appendChild(createElement("h3", "", documentResult.filename));
 
         const analysis = documentResult.analysis || {};
 
         const groups = [
-            {
-                title: "Confirmed Requirements",
-                items: analysis.confirmed || [],
-                field: "item"
-            },
-            {
-                title: "Unclear Requirements",
-                items: analysis.unclear || [],
-                field: "item"
-            },
-            {
-                title: "Missing Information",
-                items: analysis.missing || [],
-                field: "field"
-            },
-            {
-                title: "Excluded Items",
-                items: analysis.excluded || [],
-                field: "item"
-            }
+            { title: "Confirmed Requirements", items: analysis.confirmed || [], field: "item" },
+            { title: "Unclear Requirements", items: analysis.unclear || [], field: "item" },
+            { title: "Missing Information", items: analysis.missing || [], field: "field" },
+            { title: "Excluded Items", items: analysis.excluded || [], field: "item" }
         ];
 
         groups.forEach(group => {
             const section = createElement("div", "result-item");
-
-            section.appendChild(
-                createElement("h4", "", group.title)
-            );
+            section.appendChild(createElement("h4", "", group.title));
 
             if (!group.items.length) {
-                section.appendChild(
-                    createElement("p", "", "None identified.")
-                );
+                section.appendChild(createElement("p", "", "None identified."));
             }
 
             group.items.forEach(item => {
                 section.appendChild(
-                    createElement(
-                        "p",
-                        "",
-                        item[group.field] || "Not available"
-                    )
+                    createElement("p", "", item[group.field] || "Not available")
                 );
 
                 if (item.source_quote) {
                     section.appendChild(
-                        createElement(
-                            "small",
-                            "",
-                            `Evidence: "${item.source_quote}"`
-                        )
+                        createElement("small", "", `Evidence: "${item.source_quote}"`)
                     );
                 }
             });
@@ -1287,13 +930,8 @@ function displayMultiDocumentResults(data) {
         documentResults.appendChild(card);
     });
 
-    // Display potential cross-document conflicts.
     const conflicts = data.cross_document_conflicts || [];
-
-    const conflictCard = createElement(
-        "article",
-        "result-card"
-    );
+    const conflictCard = createElement("article", "result-card");
 
     conflictCard.appendChild(
         createElement("h3", "", "Cross-Document Conflicts")
@@ -1311,56 +949,22 @@ function displayMultiDocumentResults(data) {
         conflicts.forEach(conflict => {
             const item = createElement("div", "result-item");
 
-            item.appendChild(
-                createElement("p", "", conflict.message)
-            );
-
-            item.appendChild(
-                createElement(
-                    "small",
-                    "",
-                    `Document 1: ${conflict.document_1}`
-                )
-            );
-
-            item.appendChild(
-                createElement(
-                    "p",
-                    "",
-                    `Evidence: "${conflict.evidence_1}"`
-                )
-            );
-
-            item.appendChild(
-                createElement(
-                    "small",
-                    "",
-                    `Document 2: ${conflict.document_2}`
-                )
-            );
-
-            item.appendChild(
-                createElement(
-                    "p",
-                    "",
-                    `Evidence: "${conflict.evidence_2}"`
-                )
-            );
-
-            item.appendChild(
-                createElement(
-                    "small",
-                    "",
-                    `Severity: ${conflict.severity} | Status: ${conflict.status}`
-                )
-            );
+            item.appendChild(createElement("p", "", conflict.message));
+            item.appendChild(createElement("small", "", `Document 1: ${conflict.document_1}`));
+            item.appendChild(createElement("p", "", `Evidence: "${conflict.evidence_1}"`));
+            item.appendChild(createElement("small", "", `Document 2: ${conflict.document_2}`));
+            item.appendChild(createElement("p", "", `Evidence: "${conflict.evidence_2}"`));
+            item.appendChild(createElement(
+                "small",
+                "",
+                `Severity: ${conflict.severity} | Status: ${conflict.status}`
+            ));
 
             conflictCard.appendChild(item);
         });
     }
 
     documentResults.appendChild(conflictCard);
-
     documentResults.hidden = false;
 
     documentResults.scrollIntoView({
@@ -1369,35 +973,26 @@ function displayMultiDocumentResults(data) {
     });
 }
 
-
-// ==========================================
-// HANDLE DOCUMENT SELECTION
-// ==========================================
-
 let selectedDocumentFiles = [];
 
 documentUpload.addEventListener("change", () => {
     const newlySelectedFiles = Array.from(documentUpload.files);
-
     documentUpload.value = "";
 
     newlySelectedFiles.forEach(file => {
-        const alreadyExists = selectedDocumentFiles.some(
-            existing =>
-                existing.name === file.name &&
-                existing.size === file.size &&
-                existing.lastModified === file.lastModified
+        const alreadyExists = selectedDocumentFiles.some(existing =>
+            existing.name === file.name &&
+            existing.size === file.size &&
+            existing.lastModified === file.lastModified
         );
 
         if (alreadyExists) {
-            documentStatus.textContent =
-                `${file.name} is already selected.`;
+            documentStatus.textContent = `${file.name} is already selected.`;
             return;
         }
 
         if (selectedDocumentFiles.length >= 5) {
-            documentStatus.textContent =
-                "Maximum 5 documents allowed.";
+            documentStatus.textContent = "Maximum 5 documents allowed.";
             return;
         }
 
@@ -1416,39 +1011,25 @@ documentUpload.addEventListener("change", () => {
         );
     });
 
-    documentCount.textContent =
-        `${selectedDocumentFiles.length} / 5 documents`;
+    documentCount.textContent = `${selectedDocumentFiles.length} / 5 documents`;
 
-    if (selectedDocumentFiles.length >= 2) {
-        documentStatus.textContent =
-            "Documents ready for comparison.";
-    } else {
-        documentStatus.textContent =
-            "Select at least one more document.";
-    }
+    documentStatus.textContent = selectedDocumentFiles.length >= 2
+        ? "Documents ready for comparison."
+        : "Select at least one more document.";
 
     documentResults.hidden = true;
 });
-
-
-// ==========================================
-// HANDLE MULTI-DOCUMENT ANALYSIS
-// ==========================================
 
 async function handleDocumentAnalysis() {
     const files = selectedDocumentFiles;
 
     if (files.length < 2 || files.length > 5) {
-        documentStatus.textContent =
-            "Please select between 2 and 5 documents.";
+        documentStatus.textContent = "Please select between 2 and 5 documents.";
         return;
     }
 
     analyzeDocumentsBtn.disabled = true;
-
-    analyzeDocumentsBtn.querySelector("span").textContent =
-        "Analyzing Documents...";
-
+    analyzeDocumentsBtn.querySelector("span").textContent = "Analyzing Documents...";
     documentStatus.textContent =
         "Extracting and comparing document requirements. This may take a few minutes.";
 
@@ -1456,23 +1037,634 @@ async function handleDocumentAnalysis() {
 
     try {
         const response = await analyzeMultipleDocuments(files);
-
         displayMultiDocumentResults(response);
-
-        documentStatus.textContent =
-            "Document analysis completed successfully.";
+        documentStatus.textContent = "Document analysis completed successfully.";
 
     } catch (error) {
         console.error("Multi-document analysis error:", error);
-
         documentStatus.textContent =
             error.message || "Document analysis failed. Please try again.";
 
     } finally {
         analyzeDocumentsBtn.disabled = false;
+        analyzeDocumentsBtn.querySelector("span").textContent = "Compare Documents";
+    }
+}
 
-        analyzeDocumentsBtn.querySelector("span").textContent =
-            "Compare Documents";
+
+// ==========================================
+// FEATURE 3 - CLIENT REVIEW & APPROVAL
+// ==========================================
+
+const createReviewBtn = document.getElementById("createReviewBtn");
+const existingReviewIdInput = document.getElementById("existingReviewId");
+const loadExistingReviewBtn = document.getElementById("loadExistingReviewBtn");
+
+const reviewStatus = document.getElementById("reviewStatus");
+const reviewWorkspace = document.getElementById("reviewWorkspace");
+const reviewIdDisplay = document.getElementById("reviewIdDisplay");
+const reviewVersionDisplay = document.getElementById("reviewVersionDisplay");
+const reviewRequirements = document.getElementById("reviewRequirements");
+
+const reviewRequirementSelect = document.getElementById("reviewRequirementSelect");
+const reviewCommentInput = document.getElementById("reviewCommentInput");
+const addReviewCommentBtn = document.getElementById("addReviewCommentBtn");
+
+const reviewChangeNote = document.getElementById("reviewChangeNote");
+const saveReviewVersionBtn = document.getElementById("saveReviewVersionBtn");
+const reviewVersions = document.getElementById("reviewVersions");
+
+const compareFromVersion = document.getElementById("compareFromVersion");
+const compareToVersion = document.getElementById("compareToVersion");
+const compareReviewVersionsBtn = document.getElementById("compareReviewVersionsBtn");
+const reviewVersionComparison = document.getElementById("reviewVersionComparison");
+
+console.log("BriefReady Review Elements:", {
+    createReviewBtn,
+    existingReviewIdInput,
+    loadExistingReviewBtn,
+    reviewStatus,
+    reviewWorkspace,
+    reviewIdDisplay,
+    reviewVersionDisplay,
+    reviewRequirements,
+    reviewRequirementSelect,
+    reviewCommentInput,
+    reviewChangeNote,
+    briefEditor
+});
+
+let currentReviewId = null;
+let currentReviewRequirements = [];
+let currentReviewVersions = [];
+
+function getReviewRequirementId(item) {
+    return item.requirement_id || item.id || "";
+}
+
+function getReviewRequirementText(item) {
+    return (
+        item.label ||
+        item.requirement ||
+        item.text ||
+        item.item ||
+        item.field ||
+        "Unnamed requirement"
+    );
+}
+
+function showReviewMessage(message) {
+    reviewStatus.textContent = message;
+}
+
+
+// ------------------------------------------
+// CREATE REVIEW SESSION
+// ------------------------------------------
+
+async function handleCreateReview() {
+    if (!currentAnalysis) {
+        showReviewMessage("Please analyze a project request first.");
+        return;
+    }
+
+    createReviewBtn.disabled = true;
+    createReviewBtn.textContent = "Creating Review...";
+
+    showReviewMessage("Creating your client review session...");
+
+    try {
+        const response = await createReviewSession(
+            maskSensitiveInfo(requestInput.value.trim()),
+            currentAnalysis,
+            briefEditor.value
+        );
+
+        if (!response || !response.review_id) {
+            throw new Error("The backend did not return a review ID.");
+        }
+
+        currentReviewId = response.review_id;
+        reviewIdDisplay.textContent = currentReviewId;
+        existingReviewIdInput.value = currentReviewId;
+        reviewWorkspace.hidden = false;
+
+        await refreshReviewSession();
+
+        showReviewMessage("Client review session created successfully.");
+
+        reviewWorkspace.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+    } catch (error) {
+        console.error("Create review error:", error);
+        showReviewMessage(error.message || "Unable to create the review session.");
+
+    } finally {
+        createReviewBtn.disabled = false;
+        createReviewBtn.textContent = "Create Client Review";
+    }
+}
+
+
+// ------------------------------------------
+// LOAD EXISTING REVIEW SESSION
+// ------------------------------------------
+
+async function handleLoadExistingReview() {
+    const reviewId = existingReviewIdInput.value.trim();
+
+    if (!reviewId) {
+        showReviewMessage("Please enter a Review ID.");
+        existingReviewIdInput.focus();
+        return;
+    }
+
+    loadExistingReviewBtn.disabled = true;
+    loadExistingReviewBtn.textContent = "Loading Review...";
+
+    showReviewMessage("Loading existing review...");
+
+    try {
+        // Verify the review before changing the active session.
+        const response = await getReviewSession(reviewId);
+
+        if (!response || response.success === false) {
+            throw new Error("Unable to load this review session.");
+        }
+
+        currentReviewId = reviewId;
+        reviewIdDisplay.textContent = reviewId;
+        reviewWorkspace.hidden = false;
+
+        await refreshReviewSession();
+
+        // The GET session endpoint does not contain the saved brief.
+        // Load the latest brief from the version history endpoint.
+        const versionsResponse = await getBriefVersions(reviewId);
+
+        const versions = Array.isArray(versionsResponse.versions)
+            ? versionsResponse.versions
+            : [];
+
+        if (versions.length) {
+            const latestVersion = versions.reduce((latest, version) =>
+                Number(version.version_number) > Number(latest.version_number)
+                    ? version
+                    : latest
+            );
+
+            if (typeof latestVersion.brief === "string") {
+                briefEditor.value = latestVersion.brief;
+            }
+        }
+
+        existingReviewIdInput.value = reviewId;
+
+        showReviewMessage("Existing review loaded successfully.");
+
+        reviewWorkspace.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+    } catch (error) {
+        console.error("Load review error:", error);
+
+        showReviewMessage(
+            error.message || "Unable to load the review session."
+        );
+
+    } finally {
+        loadExistingReviewBtn.disabled = false;
+        loadExistingReviewBtn.textContent = "Load Existing Review";
+    }
+}
+
+
+// ------------------------------------------
+// REFRESH REVIEW SESSION
+// ------------------------------------------
+
+async function refreshReviewSession() {
+    if (!currentReviewId) return;
+
+    const response = await getReviewSession(currentReviewId);
+    const review = response.review || response;
+
+    currentReviewRequirements = Array.isArray(response.requirements)
+        ? response.requirements
+        : Array.isArray(review.requirements)
+            ? review.requirements
+            : [];
+
+    renderReviewRequirements(
+        currentReviewRequirements,
+        response.comments || review.comments || []
+    );
+
+    const versionNumber =
+        review.current_version ||
+        response.current_version ||
+        1;
+
+    reviewVersionDisplay.textContent = `Current version: ${versionNumber}`;
+
+    await refreshReviewVersions();
+}
+
+
+// ------------------------------------------
+// DISPLAY REQUIREMENTS AND COMMENTS
+// ------------------------------------------
+
+function renderReviewRequirements(requirements, allComments = []) {
+    reviewRequirements.replaceChildren();
+    reviewRequirementSelect.replaceChildren();
+
+    const placeholder = createElement("option", "", "Select a requirement");
+    placeholder.value = "";
+    reviewRequirementSelect.appendChild(placeholder);
+
+    if (!requirements.length) {
+        showEmptyMessage(
+            reviewRequirements,
+            "No requirements were found in this review."
+        );
+        return;
+    }
+
+    requirements.forEach(item => {
+        const requirementId = getReviewRequirementId(item);
+        const requirementText = getReviewRequirementText(item);
+
+        if (!requirementId) return;
+
+        const card = createElement("article", "result-item");
+
+        card.appendChild(createElement("h4", "", requirementText));
+        card.appendChild(createElement(
+            "small",
+            "",
+            `Category: ${item.category || "Not specified"}`
+        ));
+
+        const decision = item.decision || "pending";
+
+        card.appendChild(createElement(
+            "small",
+            "",
+            `Decision: ${decision.toUpperCase()}`
+        ));
+
+        const controls = createElement("div", "editor-actions");
+
+        ["approved", "rejected", "pending"].forEach(value => {
+            const button = createElement(
+                "button",
+                value === decision ? "primary-button" : "secondary-button",
+                value.charAt(0).toUpperCase() + value.slice(1)
+            );
+
+            button.type = "button";
+            button.dataset.reviewAction = "decision";
+            button.dataset.requirementId = requirementId;
+            button.dataset.decision = value;
+
+            controls.appendChild(button);
+        });
+
+        card.appendChild(controls);
+
+        const itemComments = [
+            ...(Array.isArray(item.comments) ? item.comments : []),
+            ...allComments.filter(comment =>
+                (comment.requirement_id || comment.requirementId) === requirementId
+            )
+        ];
+
+        const uniqueComments = Array.from(
+            new Map(
+                itemComments.map(comment => [
+                    comment.comment_id || comment.id ||
+                    `${comment.comment}-${comment.created_at}`,
+                    comment
+                ])
+            ).values()
+        );
+
+        if (uniqueComments.length) {
+            card.appendChild(createElement("h4", "", "Client Comments"));
+
+            uniqueComments.forEach(comment => {
+                card.appendChild(createElement(
+                    "p",
+                    "",
+                    comment.comment || comment.text || ""
+                ));
+            });
+        }
+
+        reviewRequirements.appendChild(card);
+
+        const option = createElement("option", "", requirementText);
+        option.value = requirementId;
+        reviewRequirementSelect.appendChild(option);
+    });
+}
+
+
+// ------------------------------------------
+// APPROVE / REJECT INDIVIDUAL REQUIREMENT
+// ------------------------------------------
+
+reviewRequirements.addEventListener("click", async event => {
+    const button = event.target.closest(
+        'button[data-review-action="decision"]'
+    );
+
+    if (!button || !currentReviewId) return;
+
+    const requirementId = button.dataset.requirementId;
+    const decision = button.dataset.decision;
+
+    button.disabled = true;
+    showReviewMessage(`Updating requirement decision to ${decision}...`);
+
+    try {
+        await updateRequirementDecision(
+            currentReviewId,
+            requirementId,
+            decision
+        );
+
+        await refreshReviewSession();
+
+        showReviewMessage(`Requirement successfully marked as ${decision}.`);
+
+    } catch (error) {
+        console.error("Requirement decision error:", error);
+        showReviewMessage(error.message || "Unable to update the requirement decision.");
+
+    } finally {
+        button.disabled = false;
+    }
+});
+
+
+// ------------------------------------------
+// ADD CLIENT COMMENT
+// ------------------------------------------
+
+async function handleAddReviewComment() {
+    if (!currentReviewId) {
+        showReviewMessage("Load or create a review session first.");
+        return;
+    }
+
+    const requirementId = reviewRequirementSelect.value;
+    const comment = reviewCommentInput.value.trim();
+
+    if (!requirementId) {
+        showReviewMessage("Please select a requirement.");
+        return;
+    }
+
+    if (!comment) {
+        showReviewMessage("Please enter a comment.");
+        reviewCommentInput.focus();
+        return;
+    }
+
+    addReviewCommentBtn.disabled = true;
+    addReviewCommentBtn.textContent = "Adding Comment...";
+
+    try {
+        await addRequirementComment(currentReviewId, requirementId, comment);
+
+        reviewCommentInput.value = "";
+        await refreshReviewSession();
+
+        showReviewMessage("Client comment added successfully.");
+
+    } catch (error) {
+        console.error("Add comment error:", error);
+        showReviewMessage(error.message || "Unable to add the comment.");
+
+    } finally {
+        addReviewCommentBtn.disabled = false;
+        addReviewCommentBtn.textContent = "Add Comment";
+    }
+}
+
+
+// ------------------------------------------
+// SAVE NEW BRIEF VERSION
+// ------------------------------------------
+
+async function handleSaveReviewVersion() {
+    if (!currentReviewId) {
+        showReviewMessage("Load or create a review session first.");
+        return;
+    }
+
+    const brief = briefEditor.value.trim();
+    console.log("Brief being saved:", brief);
+console.log(
+    "Contains order history:",
+    brief.includes("Students can view their order history")
+);
+
+    if (!brief) {
+        showReviewMessage("The project brief cannot be empty.");
+        return;
+    }
+
+    saveReviewVersionBtn.disabled = true;
+    saveReviewVersionBtn.textContent = "Saving Version...";
+
+    try {
+        const response = await saveBriefVersion(
+            currentReviewId,
+            brief,
+            reviewChangeNote.value.trim()
+        );
+
+        reviewChangeNote.value = "";
+
+        await refreshReviewSession();
+
+        showReviewMessage(
+            `Version ${response.version_number || "new"} saved successfully.`
+        );
+
+    } catch (error) {
+        console.error("Save version error:", error);
+        showReviewMessage(error.message || "Unable to save the new version.");
+
+    } finally {
+        saveReviewVersionBtn.disabled = false;
+        saveReviewVersionBtn.textContent = "Save New Version";
+    }
+}
+
+
+// ------------------------------------------
+// GET AND DISPLAY VERSION HISTORY
+// ------------------------------------------
+
+async function refreshReviewVersions() {
+    const response = await getBriefVersions(currentReviewId);
+
+    currentReviewVersions = Array.isArray(response.versions)
+        ? [...response.versions].sort(
+            (a, b) => Number(a.version_number) - Number(b.version_number)
+        )
+        : [];
+
+    renderReviewVersions();
+}
+
+function renderReviewVersions() {
+    reviewVersions.replaceChildren();
+    compareFromVersion.replaceChildren();
+    compareToVersion.replaceChildren();
+
+    const fromPlaceholder = createElement("option", "", "Select version");
+    const toPlaceholder = createElement("option", "", "Select version");
+
+    fromPlaceholder.value = "";
+    toPlaceholder.value = "";
+
+    compareFromVersion.appendChild(fromPlaceholder);
+    compareToVersion.appendChild(toPlaceholder);
+
+    if (!currentReviewVersions.length) {
+        showEmptyMessage(reviewVersions, "No saved versions found.");
+        return;
+    }
+
+    currentReviewVersions.forEach(version => {
+        const number = version.version_number;
+        const card = createElement("article", "result-item");
+
+        card.appendChild(createElement("h4", "", `Version ${number}`));
+        card.appendChild(createElement(
+            "p",
+            "",
+            version.change_note || "No change note provided."
+        ));
+
+        if (version.created_at) {
+            card.appendChild(createElement("small", "", version.created_at));
+        }
+
+        reviewVersions.appendChild(card);
+
+        const fromOption = createElement("option", "", `Version ${number}`);
+        fromOption.value = number;
+        compareFromVersion.appendChild(fromOption);
+
+        const toOption = createElement("option", "", `Version ${number}`);
+        toOption.value = number;
+        compareToVersion.appendChild(toOption);
+    });
+
+    // Default comparison: earliest version to latest version.
+    if (currentReviewVersions.length >= 2) {
+        compareFromVersion.value =
+            currentReviewVersions[0].version_number;
+
+        compareToVersion.value =
+            currentReviewVersions[currentReviewVersions.length - 1].version_number;
+    }
+}
+
+
+// ------------------------------------------
+// COMPARE TWO BRIEF VERSIONS
+// ------------------------------------------
+
+async function handleCompareReviewVersions() {
+    if (!currentReviewId) {
+        showReviewMessage("Load or create a review session first.");
+        return;
+    }
+
+    const fromVersion = Number(compareFromVersion.value);
+    const toVersion = Number(compareToVersion.value);
+
+    if (!fromVersion || !toVersion) {
+        showReviewMessage("Please select both versions.");
+        return;
+    }
+
+    if (fromVersion === toVersion) {
+        showReviewMessage("Please select two different versions.");
+        return;
+    }
+
+    compareReviewVersionsBtn.disabled = true;
+    compareReviewVersionsBtn.textContent = "Comparing...";
+    reviewVersionComparison.replaceChildren();
+
+    try {
+        const response = await compareBriefVersions(
+            currentReviewId,
+            fromVersion,
+            toVersion
+        );
+
+        reviewVersionComparison.appendChild(
+            createElement(
+                "h4",
+                "",
+                `Changes: Version ${fromVersion} → Version ${toVersion}`
+            )
+        );
+
+        const changes = Array.isArray(response.changes)
+            ? response.changes
+            : [];
+
+        if (!changes.length) {
+            showEmptyMessage(
+                reviewVersionComparison,
+                "No differences were found between these versions."
+            );
+        } else {
+            changes.forEach(change => {
+                const card = createElement("article", "result-item");
+
+                card.appendChild(createElement(
+                    "h4",
+                    "",
+                    `Change type: ${change.type || "modified"}`
+                ));
+
+                (change.old || []).forEach(line => {
+                    card.appendChild(createElement("p", "", `Previous: ${line}`));
+                });
+
+                (change.new || []).forEach(line => {
+                    card.appendChild(createElement("p", "", `Updated: ${line}`));
+                });
+
+                reviewVersionComparison.appendChild(card);
+            });
+        }
+
+        showReviewMessage("Version comparison completed.");
+
+    } catch (error) {
+        console.error("Version comparison error:", error);
+        showReviewMessage(error.message || "Unable to compare the selected versions.");
+
+    } finally {
+        compareReviewVersionsBtn.disabled = false;
+        compareReviewVersionsBtn.textContent = "Compare Selected Versions";
     }
 }
 
@@ -1484,42 +1676,27 @@ async function handleDocumentAnalysis() {
 analyzeButton.addEventListener("click", handleAnalysis);
 
 messagePreset.addEventListener("change", updateMessageDraft);
-
 questionsEditor.addEventListener("input", updateMessageDraft);
 
 copyBriefBtn.addEventListener("click", () => {
-    copyText(
-        briefEditor.value,
-        "Project brief copied successfully."
-    );
+    copyText(briefEditor.value, "Project brief copied successfully.");
 });
 
 copyQuestionsBtn.addEventListener("click", () => {
-    copyText(
-        questionsEditor.value,
-        "Clarification questions copied successfully."
-    );
+    copyText(questionsEditor.value, "Clarification questions copied successfully.");
 });
 
 copyMessageBtn.addEventListener("click", () => {
-    copyText(
-        messageDraft.value,
-        "Client message copied successfully."
-    );
+    copyText(messageDraft.value, "Client message copied successfully.");
 });
 
-analyzeDocumentsBtn.addEventListener(
-    "click",
-    handleDocumentAnalysis
-);
+analyzeDocumentsBtn.addEventListener("click", handleDocumentAnalysis);
 
-// Feature 2 event listeners.
-loadDependencyBtn.addEventListener(
-    "click",
-    handleDependencyGraph
-);
+loadDependencyBtn.addEventListener("click", handleDependencyGraph);
+simulateImpactBtn.addEventListener("click", handleImpactSimulation);
 
-simulateImpactBtn.addEventListener(
-    "click",
-    handleImpactSimulation
-);
+createReviewBtn.addEventListener("click", handleCreateReview);
+loadExistingReviewBtn.addEventListener("click", handleLoadExistingReview);
+addReviewCommentBtn.addEventListener("click", handleAddReviewComment);
+saveReviewVersionBtn.addEventListener("click", handleSaveReviewVersion);
+compareReviewVersionsBtn.addEventListener("click", handleCompareReviewVersions);

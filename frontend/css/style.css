@@ -703,3 +703,29 @@ button:disabled {
         width: 100%;
     }
 }
+
+/* Existing Review Loader */
+.review-load-panel {
+    display: block;
+    width: 100%;
+    margin: 20px 0;
+    padding: 20px;
+    background: #f8fafc;
+    border: 1px solid #dbe3ee;
+    border-radius: 12px;
+}
+
+.review-load-panel h3 {
+    margin-bottom: 12px;
+}
+
+.review-load-panel label {
+    display: block;
+    margin: 12px 0 6px;
+    font-weight: 600;
+}
+
+.review-load-panel input {
+    width: 100%;
+    margin-bottom: 12px;
+}

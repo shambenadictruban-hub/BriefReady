@@ -9,6 +9,16 @@ from multi_document import analyze_multiple_documents
 from document_service import DocumentError
 from dependency_engine import build_dependency_graph, analyze_impact
 
+from review_service import (
+    create_review,
+    get_review,
+    add_comment,
+    update_decision,
+    save_brief_version,
+    get_versions,
+    compare_versions
+)
+
 
 app = Flask(__name__)
 CORS(app)
@@ -17,7 +27,6 @@ MAX_INPUT_LENGTH = 3000
 MAX_FILE_SIZE = 5 * 1024 * 1024
 MAX_DOCUMENTS = 5
 
-# Allow up to 5 documents of 5 MB each, plus multipart overhead.
 app.config["MAX_CONTENT_LENGTH"] = 26 * 1024 * 1024
 
 
@@ -39,27 +48,20 @@ def request_too_large(error):
 
 @app.post("/api/analyze")
 def analyze():
-
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
-        return jsonify({
-            "error": "Please send valid JSON."
-        }), 400
+        return jsonify({"error": "Please send valid JSON."}), 400
 
     original_text = data.get("request", "")
 
     if not isinstance(original_text, str):
-        return jsonify({
-            "error": "Request must be text."
-        }), 400
+        return jsonify({"error": "Request must be text."}), 400
 
     original_text = original_text.strip()
 
     if not original_text:
-        return jsonify({
-            "error": "Please enter a project request."
-        }), 400
+        return jsonify({"error": "Please enter a project request."}), 400
 
     if len(original_text) > MAX_INPUT_LENGTH:
         return jsonify({
@@ -68,11 +70,7 @@ def analyze():
 
     try:
         extraction = extract_requirements(original_text)
-
-        result = verify_extraction(
-            original_text,
-            extraction
-        )
+        result = verify_extraction(original_text, extraction)
 
         return jsonify({
             "success": True,
@@ -82,7 +80,6 @@ def analyze():
 
     except Exception:
         app.logger.exception("BriefReady analysis failed")
-
         return jsonify({
             "success": False,
             "error": "Analysis failed. Please try again."
@@ -91,7 +88,6 @@ def analyze():
 
 @app.post("/api/analyze-documents")
 def analyze_documents():
-
     uploaded_files = request.files.getlist("documents")
 
     if not 2 <= len(uploaded_files) <= MAX_DOCUMENTS:
@@ -105,16 +101,13 @@ def analyze_documents():
 
     try:
         for uploaded_file in uploaded_files:
-
             if not uploaded_file.filename:
                 return jsonify({
                     "success": False,
                     "error": "One of the uploaded files has no filename."
                 }), 400
 
-            safe_name = secure_filename(
-                uploaded_file.filename
-            )
+            safe_name = secure_filename(uploaded_file.filename)
 
             if not safe_name:
                 return jsonify({
@@ -130,9 +123,7 @@ def analyze_documents():
 
             seen_filenames.add(safe_name.lower())
 
-            file_bytes = uploaded_file.stream.read(
-                MAX_FILE_SIZE + 1
-            )
+            file_bytes = uploaded_file.stream.read(MAX_FILE_SIZE + 1)
 
             documents.append({
                 "filename": safe_name,
@@ -140,7 +131,6 @@ def analyze_documents():
             })
 
         result = analyze_multiple_documents(documents)
-
         return jsonify(result), 200
 
     except DocumentError as error:
@@ -153,7 +143,6 @@ def analyze_documents():
         app.logger.exception(
             "BriefReady multi-document analysis failed"
         )
-
         return jsonify({
             "success": False,
             "error": "Document analysis failed. Please try again."
@@ -162,7 +151,6 @@ def analyze_documents():
 
 @app.post("/api/dependency-analysis")
 def dependency_analysis():
-
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
@@ -180,10 +168,8 @@ def dependency_analysis():
         }), 400
 
     try:
-        # Build the dependency graph.
         graph = build_dependency_graph(analysis)
 
-        # If no status change is requested, return the graph.
         changed_id = data.get("changed_requirement_id")
         new_status = data.get("new_status")
 
@@ -200,12 +186,7 @@ def dependency_analysis():
                 "error": "Both requirement ID and new status are required."
             }), 400
 
-        # Simulate the requested status change.
-        result = analyze_impact(
-            analysis,
-            changed_id,
-            new_status
-        )
+        result = analyze_impact(analysis, changed_id, new_status)
 
         return jsonify({
             "success": True,
@@ -223,10 +204,210 @@ def dependency_analysis():
         app.logger.exception(
             "BriefReady dependency analysis failed"
         )
-
         return jsonify({
             "success": False,
             "error": "Dependency analysis failed. Please try again."
+        }), 500
+
+
+# FEATURE 3: CLIENT REVIEW & APPROVAL WORKFLOW
+
+@app.post("/api/reviews")
+def create_review_route():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "error": "Please send valid JSON."
+        }), 400
+
+    try:
+        result = create_review(
+            data.get("original_request"),
+            data.get("analysis"),
+            data.get("brief")
+        )
+        return jsonify(result), 201
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 400
+
+    except Exception:
+        app.logger.exception("Creating review failed")
+        return jsonify({
+            "success": False,
+            "error": "Could not create review session."
+        }), 500
+
+
+@app.get("/api/reviews/<review_id>")
+def get_review_route(review_id):
+    try:
+        return jsonify(get_review(review_id)), 200
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 404
+
+    except Exception:
+        app.logger.exception("Getting review failed")
+        return jsonify({
+            "success": False,
+            "error": "Could not retrieve review."
+        }), 500
+
+
+@app.post("/api/reviews/<review_id>/requirements/<requirement_id>/comments")
+def add_comment_route(review_id, requirement_id):
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "error": "Please send valid JSON."
+        }), 400
+
+    try:
+        result = add_comment(
+            review_id,
+            requirement_id,
+            data.get("comment")
+        )
+        return jsonify(result), 201
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 400
+
+    except Exception:
+        app.logger.exception("Adding review comment failed")
+        return jsonify({
+            "success": False,
+            "error": "Could not add comment."
+        }), 500
+
+
+@app.patch("/api/reviews/<review_id>/requirements/<requirement_id>/decision")
+def update_decision_route(review_id, requirement_id):
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "error": "Please send valid JSON."
+        }), 400
+
+    try:
+        result = update_decision(
+            review_id,
+            requirement_id,
+            data.get("decision")
+        )
+        return jsonify(result), 200
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 400
+
+    except Exception:
+        app.logger.exception("Updating review decision failed")
+        return jsonify({
+            "success": False,
+            "error": "Could not update decision."
+        }), 500
+
+
+@app.post("/api/reviews/<review_id>/versions")
+def save_version_route(review_id):
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "error": "Please send valid JSON."
+        }), 400
+
+    try:
+        result = save_brief_version(
+            review_id,
+            data.get("brief"),
+            data.get("change_note", "")
+        )
+        return jsonify(result), 201
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 400
+
+    except Exception:
+        app.logger.exception("Saving brief version failed")
+        return jsonify({
+            "success": False,
+            "error": "Could not save brief version."
+        }), 500
+
+
+@app.get("/api/reviews/<review_id>/versions")
+def get_versions_route(review_id):
+    try:
+        return jsonify(get_versions(review_id)), 200
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 404
+
+    except Exception:
+        app.logger.exception("Getting brief versions failed")
+        return jsonify({
+            "success": False,
+            "error": "Could not retrieve brief versions."
+        }), 500
+
+
+@app.get("/api/reviews/<review_id>/versions/compare")
+def compare_versions_route(review_id):
+    try:
+        from_version = request.args.get("from", type=int)
+        to_version = request.args.get("to", type=int)
+
+        if from_version is None or to_version is None:
+            return jsonify({
+                "success": False,
+                "error": "Both from and to version numbers are required."
+            }), 400
+
+        result = compare_versions(
+            review_id,
+            from_version,
+            to_version
+        )
+        return jsonify(result), 200
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 404
+
+    except Exception:
+        app.logger.exception("Comparing brief versions failed")
+        return jsonify({
+            "success": False,
+            "error": "Could not compare brief versions."
         }), 500
 
 
