@@ -1,123 +1,100 @@
+
 # BriefReady – Project Brief Review
 
-BriefReady is an AI-powered project brief analysis tool that transforms vague project requests into structured, actionable requirements.
+**Team:** clashAI  
+**Hackathon:** CodeAstra India 2026
 
-It helps teams identify confirmed requirements, unclear information, missing details, excluded items, risks, and questions that should be resolved before development begins.
+BriefReady is an AI-powered project brief review platform that transforms vague client requirements into structured, evidence-backed and risk-aware project briefs.
+
+It helps freelancers, developers and project teams understand what a client has confirmed, excluded, left unclear or not yet specified.
 
 ## Live Demo
 
 - **Frontend:** https://briefready-frontend-yn39.onrender.com
 - **Backend Health:** https://briefready-1-1xpt.onrender.com/api/health
 - **GitHub Repository:** https://github.com/shambenadictruban-hub/BriefReady
-- **Active Development Branch:** `round3-development`
 
-## Features
+> Note: The backend is hosted on Render's free service. It may take some time to respond after being inactive.
+
+## Key Features
 
 ### 1. AI-Powered Requirement Analysis
-- Analyze project descriptions using Google Gemini.
-- Classify requirements as confirmed, unclear, missing, or excluded.
-- Extract evidence from the original project request.
-- Highlight supporting evidence in the original text.
-- Support Unicode text, emojis, and smart quotation marks.
+- Analyzes client requirements using the Gemini API.
+- Identifies confirmed, excluded, unclear and missing information.
+- Extracts evidence from the original client message.
+- Highlights requirements that need clarification.
 
-### 2. Project Brief Generation
-- Generate a structured project brief.
-- Edit the generated brief before sharing.
-- Copy the final brief to the clipboard.
-- Display success notifications after copy actions.
+### 2. Editable Project Brief
+- Converts client messages into a structured project brief.
+- Organizes requirements into readable sections.
+- Allows users to review and edit the generated content.
+- Separates confirmed details from proposed details.
 
 ### 3. Risk and Conflict Detection
-- Detect conflicting technical requirements.
-- Identify missing project information.
-- Prioritize missing information by risk level.
-- Generate a proposed Definition of Done.
+- Identifies unclear requirements and potential conflicts.
+- Highlights missing information that may affect project delivery.
+- Provides risk-related insights to support better decisions.
 
-### 4. Client Communication
-- Generate clarification questions in four priority tiers:
-  1. Scope and deliverables
-  2. Timeline and budget
-  3. Content ownership
-  4. Visual preferences
-- Edit and copy clarification questions.
-- Generate editable WhatsApp / Slack message drafts.
-- Convert communication drafts into polite email format.
+### 4. Clarification Question Engine
+Generates clarification questions across four levels:
 
-### 5. Multi-Document Requirement Analysis – Round 3
-- Upload and analyze multiple PDF and DOCX requirement documents.
-- Extract requirement information from uploaded documents.
-- Identify missing information.
-- Compare database technology references across documents.
-- Highlight potential database technology conflicts with supporting document references.
+- Scope
+- Timeline
+- Content
+- Style
 
-### 6. Interactive Dependency and Impact Analysis – Round 3
-- Generate a requirement dependency analysis using predefined dependency patterns.
-- Display identified relationships between dependent requirements.
-- Simulate changes to requirement statuses.
-- Identify directly affected requirements when matching dependencies are found.
-- Display a simulated risk summary.
-- Preserve the original verified analysis during simulation.
+### 5. Client Communication
+- Generates editable WhatsApp and Slack messages.
+- Generates polite email drafts.
+- Helps users communicate missing requirements professionally.
 
-### 7. Client Review and Approval Workflow – Round 3
-- Create a client review session from the current analysis.
-- Add comments to individual requirements.
-- Approve, reject, or return requirements to pending status.
-- Save brief versions and view version history.
-- Compare saved brief versions to identify changes.
-- Reload existing review sessions.
-- Preserve review information and decisions across browser refreshes in the tested local environment.
+### 6. Privacy Protection
+- Masks email addresses, phone numbers and UPI identifiers in supported standard text-analysis workflows.
+- Helps reduce unnecessary exposure of personal information.
 
-### 8. Privacy and Reliability
-- Mask email addresses, phone numbers, and UPI IDs before standard pasted-text AI requirement analysis.
-- Use a 15-second API timeout.
-- Attempt one retry for network failures and timeouts.
-- Preserve the original project request when analysis fails.
+> Privacy masking is not guaranteed for every document format or every possible identifier. Avoid uploading sensitive personal or confidential documents.
 
-**Privacy Note:** Multi-document analysis sends extracted document text to Gemini without applying the same privacy masking used in standard pasted-text analysis. Avoid uploading confidential or sensitive documents.
+### 7. Multi-Document Analysis
+- Supports analysis of multiple PDF and DOCX documents.
+- Allows comparison of 2–5 documents.
+- Maximum supported file size: 5 MB per file.
+- Extracts document content and identifies missing information and potential conflicts.
+
+### 8. Dependency and Impact Analysis
+- Uses predefined patterns to identify potential requirement dependencies.
+- Helps examine how a change may affect related requirements.
+- Supports impact simulation for requirement changes.
+
+### 9. Client Review and Approval Workflow
+- Creates review sessions for project requirements.
+- Supports comments and requirement decisions.
+- Tracks pending, approved and rejected requirements.
+- Saves review versions.
+- Allows users to compare saved versions.
 
 ## Technology Stack
 
-### Frontend
-- HTML5
-- CSS3
-- JavaScript
-
-### Backend
-- Python
-- Flask
-- Flask-CORS
-- Pydantic
-- SQLite
-
-### AI Integration
-- Google Gemini API
-- google-genai SDK
-
-### Document Processing
-- PDF text extraction
-- DOCX text extraction
-
-### Deployment and Version Control
-- Render
-- GitHub
-
-## Architecture
-
-The frontend sends project requests to the Flask backend.
-
-The backend processes requests, communicates with Google Gemini, validates structured results, checks evidence, identifies conflicts, assesses risks, and generates clarification questions.
-
-Additional backend services support multi-document analysis, dependency analysis, impact simulation, and client review management.
-
-The processed results are returned to the frontend for reviewing, editing, approval, comparison, and copying.
+| Component | Technology |
+|---|---|
+| Frontend | HTML, CSS, JavaScript |
+| Backend | Python, Flask |
+| API Integration | Google Gemini API |
+| Data Validation | Pydantic |
+| Cross-Origin Support | Flask-CORS |
+| Database | SQLite |
+| Document Processing | pypdf, python-docx |
+| Deployment | Render |
+| Version Control | Git and GitHub |
 
 ## Project Structure
 
 ```text
 BriefReady/
+│
 ├── backend/
 │   ├── app.py
-│   ├── gemini_service.py
 │   ├── schemas.py
+│   ├── gemini_service.py
 │   ├── verifier.py
 │   ├── clause_guard.py
 │   ├── risk_engine.py
@@ -128,6 +105,7 @@ BriefReady/
 │   ├── review_service.py
 │   ├── requirements.txt
 │   └── test_*.py
+│
 ├── frontend/
 │   ├── index.html
 │   ├── css/
@@ -135,10 +113,17 @@ BriefReady/
 │   └── js/
 │       ├── api.js
 │       └── app.js
+│
 └── README.md
 ```
 
 ## Local Setup
+
+### Prerequisites
+
+- Python 3.10 or later
+- Git
+- A Gemini API key
 
 ### 1. Clone the Repository
 
@@ -147,151 +132,142 @@ git clone https://github.com/shambenadictruban-hub/BriefReady.git
 cd BriefReady
 ```
 
-### 2. Create a Python Virtual Environment
+### 2. Set Up the Backend
 
-```powershell
+```bash
 cd backend
 python -m venv .venv
 ```
 
-### 3. Install Dependencies
-
-Windows:
+Activate the virtual environment on Windows PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\Activate.ps1
 ```
 
-### 4. Configure the Gemini API Key
+Install dependencies:
 
-Create a `.env` file inside the `backend` directory:
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 3. Configure Environment Variables
+
+Create a `.env` file inside the `backend` folder.
+
+Add your Gemini API key:
 
 ```env
 GEMINI_API_KEY=your_api_key_here
 ```
 
-Never commit or publish the actual API key.
+Replace the placeholder with your own API key.
 
-### 5. Start the Backend
+**Never commit or publish your actual API key.**
 
-Run from the `backend` directory:
+### 4. Start the Backend
 
-```powershell
-.\.venv\Scripts\python.exe app.py
+From the `backend` directory, run:
+
+```bash
+python app.py
 ```
 
-The Flask backend runs locally at:
+The backend runs locally at:
 
 ```text
 http://127.0.0.1:5000
 ```
 
-### 6. Start the Frontend
+### 5. Start the Frontend
 
-Open a second terminal and run:
+Open a second terminal at the repository root and run:
 
 ```powershell
 cd frontend
 py -m http.server 5500 --bind 127.0.0.1
 ```
 
-Open the application in your browser:
+Open the application:
 
 ```text
 http://127.0.0.1:5500/index.html
 ```
 
+The frontend uses the local backend during local development and the deployed backend when accessed through the hosted application.
+
 ## API Endpoints
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/health` | Check backend availability |
-| POST | `/api/analyze` | Analyze a project request |
-| POST | `/api/analyze-documents` | Analyze multiple requirement documents |
-| POST | `/api/dependency-analysis` | Generate dependency and impact analysis |
-| POST | `/api/reviews` | Create a client review session |
-| GET | `/api/reviews/<review_id>` | Retrieve a review session |
-| POST | `/api/reviews/<review_id>/requirements/<requirement_id>/comments` | Add a requirement comment |
+| GET | `/api/health` | Check backend status |
+| POST | `/api/analyze` | Analyze client requirements |
+| POST | `/api/analyze-documents` | Analyze multiple documents |
+| POST | `/api/dependency-analysis` | Analyze requirement dependencies |
+| POST | `/api/reviews` | Create a review session |
+| GET | `/api/reviews/<review_id>` | Retrieve a review |
+| POST | `/api/reviews/<review_id>/requirements/<requirement_id>/comments` | Add a comment |
 | PATCH | `/api/reviews/<review_id>/requirements/<requirement_id>/decision` | Update a requirement decision |
-| POST | `/api/reviews/<review_id>/versions` | Save a brief version |
-| GET | `/api/reviews/<review_id>/versions` | Retrieve version history |
-| GET | `/api/reviews/<review_id>/versions/compare` | Compare saved versions |
+| POST | `/api/reviews/<review_id>/versions` | Save a review version |
+| GET | `/api/reviews/<review_id>/versions` | Retrieve review versions |
+| GET | `/api/reviews/<review_id>/versions/compare` | Compare review versions |
 
-## Testing
+## Testing and Validation
 
-The application was tested locally using sample project descriptions and uploaded requirement documents.
+The project was tested using sample client requirements, documents and review workflows.
 
-### 1. Core Requirement Analysis
-- Project brief generation and editing: PASS.
-- Confirmed, unclear, missing, and excluded requirement classifications: PASS.
-- Requirement evidence highlighting: PASS.
-- Copy functionality and success notifications: PASS.
-- Clarification question generation: PASS.
-- WhatsApp / Slack and polite email formats: PASS.
+Testing included:
 
-### 2. Multi-Document Requirement Analysis
-- Uploaded and analyzed three DOCX requirement documents.
-- Verified requirement extraction and evidence identification.
-- Verified missing-information detection.
-- Detected a potential MySQL versus PostgreSQL database conflict.
-- Duplicate conflict alerts were observed with repeated document content.
-- PDF extraction was not fully verified in the latest test.
+- Core requirement analysis and project brief generation.
+- Evidence extraction and requirement classification.
+- Clarification question generation.
+- Editable client communication drafts.
+- Multi-document DOCX extraction and comparison.
+- Potential technology conflicts and missing-information identification.
+- Dependency and impact simulation.
+- Client review sessions, comments and requirement decisions.
+- Saving and comparing review versions.
+- Frontend interactions and backend health checks.
 
-### 3. Dependency and Impact Analysis
-- Generated dependency analysis for an 18-requirement college event management project.
-- No dependency relationships were detected in this latest test.
-- Simulated a project deadline status change from Missing to Confirmed.
-- Verified that the original analysis remained unchanged.
-- No directly affected requirements were identified in this test.
-
-### 4. Client Review and Approval Workflow
-- Created client review sessions.
-- Tested approval, rejection, and pending decisions.
-- Added comments to individual requirements.
-- Verified review information remained available after browser refresh and reload in local testing.
-- Tested brief version saving and comparison.
-- Duplicate comment submissions appeared as separate comments and remain a known issue.
-
-### 5. Round 3 Frontend Improvements
-- Verified project brief copy notifications.
-- Verified requirement-card evidence highlighting.
-- Tested clarification message copying.
-- Tested WhatsApp and polite email format switching.
-- Verified client review creation and reload.
+Testing was performed on sample data. Results may vary depending on input quality and external AI service availability.
 
 ## Current Limitations
 
-- AI analysis depends on the availability of the external Gemini API.
-- Generated Definition of Done criteria are proposed and require user approval.
-- Privacy masking is not guaranteed to identify every sensitive value.
-- Multi-document analysis sends extracted document text to Gemini without applying the same privacy masking as standard pasted-text analysis. Avoid uploading confidential documents.
-- PDF extraction and scanned PDF OCR have not been fully verified.
-- Repeated document content can produce duplicate conflict alerts.
-- Dependency detection uses predefined patterns and may not identify every possible relationship between requirements.
-- Impact simulation identifies directly affected requirements only when matching dependencies are available.
-- Duplicate client comment submissions can appear more than once.
-- The client review workflow does not currently provide user authentication or access control.
-- The review workflow uses SQLite. The current Render deployment does not have configured persistent storage, so review data should not be treated as permanently stored.
-- The application is a demonstration and project-review tool, not a production-ready multi-user approval platform.
+- Gemini API availability and response time depend on the external service.
+- Render's free hosting may introduce cold-start delays.
+- AI-generated content may require human verification.
+- Privacy masking has limitations and does not cover every document-processing workflow.
+- PDF extraction and scanned-document OCR have not been fully validated.
+- Dependency analysis uses predefined patterns and may miss complex relationships.
+- Impact analysis does not cover every indirect dependency.
+- Duplicate comments may be recorded as separate submissions.
+- The review workflow does not currently provide full authentication and access control.
+- SQLite data persistence is not guaranteed on the current Render deployment.
+
+**BriefReady is a hackathon prototype and is not intended to be treated as a production-ready project management or security platform.**
 
 ## Future Improvements
 
-1. Broader cross-document contradiction detection.
-2. More advanced requirement dependency discovery and impact analysis.
-3. User authentication and secure client review access.
-4. Persistent database storage and improved collaboration.
-5. Scanned PDF OCR support.
-6. Improved duplicate comment prevention.
-7. Additional export formats for reviewed project briefs.
+- Stronger contradiction and conflict detection.
+- More advanced requirement dependency discovery.
+- User authentication and role-based access control.
+- Persistent production database integration.
+- Improved PDF processing and OCR support.
+- Duplicate comment prevention.
+- Export options for finalized project briefs.
+- Expanded automated testing.
 
-## Team
+## Team – clashAI
 
-**Project:** BriefReady – Project Brief Review
+- **Sham** – Team Lead and Product Planning
+- **Sarvesh** – Backend Development
+- **Sharulatha** – Frontend and UI
+- **Shobanaa** – Testing and Documentation
 
-**Hackathon:** CodeAstra India 2026
+## Hackathon
 
-**Team:** clashAI
+Developed for **CodeAstra India 2026**.
 
-## License
+---
 
-Developed as part of CodeAstra India 2026.
+**BriefReady – Turning unclear client requests into clear, actionable project briefs.**
