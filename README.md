@@ -3,13 +3,12 @@
 BriefReady is an AI-powered project brief analysis tool that transforms vague project requests into structured, actionable requirements.
 
 It helps teams identify confirmed requirements, unclear information, missing details, excluded items, risks, and questions that should be resolved before development begins.
-## Live Demo
 
+## Live Demo
 - **Live Website:** https://briefready-frontend-yn39.onrender.com
 - **Backend API:** https://briefready-1-1xpt.onrender.com
 - **GitHub Repository:** https://github.com/shambenadictruban-hub/BriefReady
-## Features
-
+- 
 ### AI-Powered Requirement Analysis
 - Analyze project descriptions using Google Gemini.
 - Classify requirements as confirmed, unclear, missing, or excluded.
