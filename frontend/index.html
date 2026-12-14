@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -67,9 +68,9 @@
                 ></textarea>
 
                 <p id="privacyNotice" class="privacy-notice">
-                    Privacy notice: Email addresses, phone numbers and UPI IDs
-                    are automatically masked before AI analysis. Please avoid
-                    sharing sensitive personal information. Masking is not guaranteed.
+                    Email addresses, phone numbers and UPI IDs are automatically
+                    masked before AI analysis. Please avoid sharing sensitive
+                    personal information. Masking is not guaranteed.
                 </p>
 
                 <div class="input-footer">
@@ -83,6 +84,55 @@
             </div>
 
             <p id="statusMessage" class="status-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <!-- Multi-Document Requirement Analysis -->
+        <section class="input-section" id="documentAnalysisSection">
+            <div class="section-heading">
+                <div>
+                    <h2>Multi-Document Analysis</h2>
+                    <p>Compare requirements across project documents.</p>
+                </div>
+                <span class="step-label">NEW FEATURE</span>
+            </div>
+
+            <div class="input-card">
+                <label for="documentUpload">Upload project documents</label>
+
+                <p class="privacy-notice">
+                    Select 2 to 5 PDF or DOCX files.
+                    Maximum 5 MB per document.
+                    Document text is sent to the AI service for analysis.
+                    Avoid uploading confidential or sensitive information.
+                </p>
+
+                <input
+                    type="file"
+                    id="documentUpload"
+                    accept=".pdf,.docx"
+                    multiple
+                    aria-describedby="documentHelp"
+                >
+
+                <p id="documentHelp" class="privacy-notice">
+                    Supported formats: PDF and DOCX.
+                </p>
+
+                <div id="selectedDocuments" aria-live="polite"></div>
+
+                <div class="input-footer">
+                    <span id="documentCount">0 / 5 documents</span>
+
+                    <button id="analyzeDocumentsBtn" class="analyze-button" type="button">
+                        <span>Compare Documents</span>
+                        <span aria-hidden="true">→</span>
+                    </button>
+                </div>
+
+                <p id="documentStatus" class="status-message" role="status" aria-live="polite"></p>
+            </div>
+
+            <div id="documentResults" class="results-section" hidden></div>
         </section>
 
         <section id="resultsSection" class="results-section" hidden>
@@ -194,7 +244,180 @@
                 </article>
             </div>
 
-            <!-- Editable clarification questions and communication presets -->
+            <!-- Interactive Dependency and Impact Analysis -->
+            <section class="editor-card dependency-card" id="dependencySection">
+                <div class="editor-heading">
+                    <div>
+                        <h3>Dependency &amp; Impact Analysis</h3>
+                        <p>Explore requirement relationships and simulate changes.</p>
+                    </div>
+                    <span class="editor-tag">INTERACTIVE</span>
+                </div>
+
+                <div class="dependency-toolbar">
+                    <button id="loadDependencyBtn" class="primary-button" type="button">
+                        Generate Dependency Graph
+                    </button>
+                </div>
+
+                <p id="dependencyStatus" class="status-message" role="status" aria-live="polite"></p>
+
+                <div id="dependencyGraph" class="dependency-graph">
+                    <p>Generate the dependency graph to explore requirement relationships.</p>
+                </div>
+
+                <div id="impactPanel" class="impact-panel" hidden>
+                    <h3>Simulate Requirement Change</h3>
+
+                    <label for="dependencyRequirement">Select a requirement</label>
+                    <select id="dependencyRequirement" class="preset-select">
+                        <option value="">Select a requirement</option>
+                    </select>
+
+                    <label for="dependencyNewStatus">New simulated status</label>
+                    <select id="dependencyNewStatus" class="preset-select">
+                        <option value="confirmed">Confirmed</option>
+                        <option value="unclear">Unclear</option>
+                        <option value="missing">Missing</option>
+                    </select>
+
+                    <button id="simulateImpactBtn" class="primary-button" type="button">
+                        Simulate Impact
+                    </button>
+
+                    <div id="impactResults" class="result-content"></div>
+                </div>
+
+                <div id="riskSummary" class="risk-summary" hidden>
+                    <h3>Simulated Risk Summary</h3>
+                    <div id="riskSummaryContent"></div>
+                    <p class="privacy-notice">
+                        This is a simulation. Your original verified analysis
+                        is not changed.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Client Review & Approval Workflow -->
+            <section class="editor-card review-card" id="clientReviewSection" aria-labelledby="clientReviewHeading">
+                <div class="editor-heading">
+                    <div>
+                        <h3 id="clientReviewHeading">Client Review &amp; Approval</h3>
+                        <p>Share requirements for client comments, decisions, and tracked brief versions.</p>
+                    </div>
+                    <span class="editor-tag">REVIEW WORKFLOW</span>
+                </div>
+
+                <p class="privacy-notice">
+                    Create a review session from the current analysis. Avoid confidential information.
+                    This demo workflow does not provide user authentication.
+                </p>
+
+                <div class="editor-actions">
+                    <button id="createReviewBtn" class="primary-button" type="button">
+                        Create Client Review
+                    </button>
+                </div>
+
+                <!-- Load an existing review -->
+                <div class="review-load-panel">
+                    <h3>Load Existing Review</h3>
+
+                    <label for="existingReviewId">Review ID</label>
+
+                    <input
+                        id="existingReviewId"
+                        class="preset-select"
+                        type="text"
+                        placeholder="Paste your existing Review ID"
+                        autocomplete="off"
+                    >
+
+                    <button
+                        id="loadExistingReviewBtn"
+                        class="secondary-button"
+                        type="button"
+                    >
+                        Load Existing Review
+                    </button>
+                </div>
+
+                <p id="reviewStatus" class="status-message" role="status" aria-live="polite"></p>
+
+                <div id="reviewWorkspace" hidden>
+                    <div class="original-request-card">
+                        <h3>Review Session</h3>
+                        <p>Review ID: <code id="reviewIdDisplay"></code></p>
+                        <p id="reviewVersionDisplay">Current version: 1</p>
+                    </div>
+
+                    <div class="review-requirements">
+                        <h3>Requirement Decisions &amp; Comments</h3>
+                        <div id="reviewRequirements" class="result-content" aria-live="polite"></div>
+                    </div>
+
+                    <div class="review-comment-panel">
+                        <h3>Add Client Comment</h3>
+
+                        <label for="reviewRequirementSelect">Requirement</label>
+                        <select id="reviewRequirementSelect" class="preset-select">
+                            <option value="">Select a requirement</option>
+                        </select>
+
+                        <label for="reviewCommentInput">Comment</label>
+                        <textarea
+                            id="reviewCommentInput"
+                            class="editor-textarea"
+                            rows="4"
+                            maxlength="2000"
+                            placeholder="Enter feedback or a clarification request."
+                        ></textarea>
+
+                        <button id="addReviewCommentBtn" class="primary-button" type="button">
+                            Add Comment
+                        </button>
+                    </div>
+
+                    <div class="review-version-panel">
+                        <h3>Brief Version History</h3>
+
+                        <label for="reviewChangeNote">Change note</label>
+                        <input
+                            id="reviewChangeNote"
+                            class="preset-select"
+                            type="text"
+                            maxlength="500"
+                            placeholder="Describe what changed."
+                        >
+
+                        <button id="saveReviewVersionBtn" class="primary-button" type="button">
+                            Save New Version
+                        </button>
+
+                        <div id="reviewVersions" class="result-content" aria-live="polite"></div>
+
+                        <h3>Compare Versions</h3>
+
+                        <label for="compareFromVersion">From version</label>
+                        <select id="compareFromVersion" class="preset-select">
+                            <option value="">Select version</option>
+                        </select>
+
+                        <label for="compareToVersion">To version</label>
+                        <select id="compareToVersion" class="preset-select">
+                            <option value="">Select version</option>
+                        </select>
+
+                        <button id="compareReviewVersionsBtn" class="secondary-button" type="button">
+                            Compare Selected Versions
+                        </button>
+
+                        <div id="reviewVersionComparison" class="result-content" aria-live="polite"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Clarification questions and communication presets -->
             <section class="editor-card communication-card" aria-labelledby="communicationHeading">
                 <div class="editor-heading">
                     <div>
