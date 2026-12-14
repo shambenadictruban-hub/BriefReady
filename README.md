@@ -6,7 +6,7 @@ It helps teams identify confirmed requirements, unclear information, missing det
 
 ## Live Demo
 - **Live Website:** https://briefready-frontend-yn39.onrender.com
-- **Backend API:** https://briefready-1-1xpt.onrender.com
+- **Backend API:** https://briefready-1-1xpt.onrender.com/api/health
 - **GitHub Repository:** https://github.com/shambenadictruban-hub/BriefReady
 - 
 ### AI-Powered Requirement Analysis
